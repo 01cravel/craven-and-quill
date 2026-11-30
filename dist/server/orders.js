@@ -53286,7 +53286,13 @@ async function wholeBookEmails(env2, email) {
 }
 async function v2Count(env2, email) {
   const r = await db(env2, "SELECT stall_status,nudge_status FROM followup_v2 WHERE email=?1", email).first();
-  return (r?.stall_status ? 1 : 0) + (r?.nudge_status ? 1 : 0) + (await wholeBookEmails(env2, email)).length;
+  let c = 0;
+  try {
+    await env2.DB.prepare(CHAR_TABLE).run();
+    c = await db(env2, "SELECT 1 FROM character_sends WHERE email=?1", email).first() ? 1 : 0;
+  } catch {
+  }
+  return (r?.stall_status ? 1 : 0) + (r?.nudge_status ? 1 : 0) + c + (await wholeBookEmails(env2, email)).length;
 }
 function v2Message(kind, { names = "", title: title2 = "", link, unsub, today = Date.now() }) {
   const name5 = String(names).trim().split(/\s+/)[0].slice(0, 40), t2 = String(title2).trim().slice(0, 120);
@@ -53459,6 +53465,93 @@ async function v2Status(env2) {
   }
   queue2.sort((a, b) => (a.reached === b.reached ? 0 : a.reached === "pay page" ? -1 : 1) || b.at.localeCompare(a.at));
   return { sent: { stall: c.stall || 0, read: c.read_ || 0, unopened: c.unopened || 0 }, paidAfter: c.paid || 0, queue: queue2 };
+}
+var CHAR_TABLE = "CREATE TABLE IF NOT EXISTS character_sends (email TEXT PRIMARY KEY, status TEXT NOT NULL, sent_at TEXT, provider_id TEXT)";
+async function ensureCharTables(env2) {
+  await env2.DB.prepare(CHAR_TABLE).run();
+  await ensureV2(env2);
+  await ensureChaseTables(env2);
+  await env2.DB.prepare(SEASON_TABLE).run();
+  await ensureFollowupTable(env2);
+}
+async function everEmailed(env2, email) {
+  const f = await db(env2, "SELECT first_status,second_status FROM followup_sequences WHERE email=?1", email).first();
+  if (f?.first_status || f?.second_status) return true;
+  if (await db(env2, "SELECT 1 FROM chase_steps WHERE email=?1 LIMIT 1", email).first()) return true;
+  if (await db(env2, "SELECT 1 FROM season_sends WHERE email=?1 LIMIT 1", email).first()) return true;
+  if (await db(env2, "SELECT 1 FROM character_sends WHERE email=?1", email).first()) return true;
+  const v2 = await db(env2, "SELECT stall_status,nudge_status FROM followup_v2 WHERE email=?1", email).first();
+  if (v2?.stall_status || v2?.nudge_status) return true;
+  return (await wholeBookEmails(env2, email)).length > 0;
+}
+async function characterCandidates(env2, days = 14) {
+  await ensureCharTables(env2);
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  const rows = (await db(env2, "SELECT lower(email) AS email,MAX(created_at) AS at FROM preview_receipts WHERE status='succeeded' AND email IS NOT NULL AND created_at>?1 GROUP BY lower(email) ORDER BY at DESC", since).all()).results || [];
+  const out = [];
+  for (const r of rows) {
+    if (V2_SKIP.test(r.email)) continue;
+    const ok = await v2Allowed(env2, r.email);
+    if (!ok) continue;
+    if (!await hasCharacter(env2, r.email)) continue;
+    if (await everEmailed(env2, r.email)) continue;
+    const d = await detailsFor(env2, r.email);
+    out.push({ email: r.email, names: d?.names || "", title: d?.title || "", at: r.at, episode: ok.episode_id, savedBook: !!await openChaseLink(env2, r.email) });
+  }
+  return out;
+}
+function characterMessage({ names = "", title: title2 = "", image, link, unsub, today = Date.now() }) {
+  const name5 = String(names).trim().split(/\s+/)[0].slice(0, 40), t2 = String(title2).trim().slice(0, 120), e = escapeHtml;
+  const N = name5 || "them", Np = name5 ? poss(name5) : "their", book = t2 ? `\u201C${t2}\u201D` : `${Np} book`;
+  const xmas = today < XMAS_LAST_ORDER;
+  const subject = name5 ? `${name5} is still standing on page one` : "They\u2019re still standing on page one";
+  const lines = [
+    `This is ${e(N)}. We drew ${name5 ? "them" : "this"} from the photo you sent us.`,
+    `The story is written. ${e(book)} is waiting, and ${e(N)} is standing on page one, ready for someone to turn it.`,
+    `Faces don\u2019t stay the same for long. A book keeps this one exactly as it is today, on every page, for as long as it sits on the shelf.`
+  ];
+  const after = [xmas ? "Order by 14 December and it arrives in time for Christmas." : "", `Your 10% first-order discount is already on. You see and approve every page before we print.`, "If you\u2019d like anything changed, just reply and I\u2019ll do it."].filter(Boolean);
+  const p = (x) => `<p style="margin:0 0 16px">${x}</p>`;
+  const html2 = `<!doctype html><html><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
+<p style="margin:0 0 16px">Hi,</p>${p(lines[0])}
+${image ? `<p style="margin:0 0 20px"><img src="${e(image)}" width="480" alt="${e(name5 ? name5 + ", drawn as a storybook character" : "Your storybook character")}" style="display:block;width:100%;max-width:480px;height:auto;border:0;border-radius:8px"></p>` : ""}
+${lines.slice(1).map(p).join("")}
+<p style="margin:24px 0"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(name5 ? `Finish ${Np} book` : "Finish the book")}</a></p>
+${after.map(p).join("")}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
+<p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You made a free book preview with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
+  const strip = (x) => x.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+  const text = ["Hi,", ...lines.map(strip), `${name5 ? `Finish ${Np} book` : "Finish the book"}: ${link}`, ...after, "Luke\nCraven & Quill", `Unsubscribe: ${unsub}`].join("\n\n");
+  return { subject, html: html2, text };
+}
+async function sendCharacterEmails(env2, { to, owner, only = null, days = 14 }) {
+  if (!env2.RESEND_API_KEY || !env2.ORDER_EMAIL_FROM) return { error: "Email is not configured." };
+  const list = (await characterCandidates(env2, days)).filter((c) => !only || only.includes(c.email));
+  const out = { candidates: list.length, accepted: 0, unknown: 0, skipped: 0, sent: [] };
+  const build = async (c) => characterMessage({ names: c.names, title: c.title, image: `https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`, link: await savedBookLink(env2, c.email, "character"), unsub: unsubFor(c.episode) });
+  if (to === "owner") {
+    if (!list.length) return out;
+    const c = list[0], mail = await build(c);
+    const r = await v2Send(env2, { email: owner, token: c.episode, mail: { ...mail, subject: "[Test] " + mail.subject }, key: `char-test-${c.episode}-${Date.now()}` });
+    return { ...out, test: { for: c.email, accepted: r.accepted } };
+  }
+  if (to !== "customers") return { error: "Choose who receives this email." };
+  for (const c of list) {
+    if (!await v2Allowed(env2, c.email) || await v2Count(env2, c.email) >= V2_MAX) {
+      out.skipped++;
+      continue;
+    }
+    const claimed = await db(env2, "INSERT INTO character_sends (email,status) VALUES (?1,'sending') ON CONFLICT(email) DO NOTHING RETURNING email", c.email).first();
+    if (!claimed) {
+      out.skipped++;
+      continue;
+    }
+    const r = await v2Send(env2, { email: c.email, token: c.episode, mail: await build(c), key: `char-${c.episode}` });
+    await db(env2, "UPDATE character_sends SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4", r.accepted ? "accepted" : "unknown", now(), r.providerId, c.email).run();
+    out[r.accepted ? "accepted" : "unknown"]++;
+    out.sent.push(c.email);
+    await new Promise((x) => setTimeout(x, 600));
+  }
+  return out;
 }
 
 // dist/server/story.js
@@ -54437,6 +54530,15 @@ You can stop offer emails here: ${unsubscribe}`;
       requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
       requireThat(req.headers.get("origin") === url.origin, "Reload this page before saving.", 403);
       return reply(await runArtworkJobs(env2));
+    }
+    if (path === "/api/orders/admin/character-emails") {
+      requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
+      if (req.method === "GET") return reply({ candidates: (await characterCandidates(env2, Math.min(30, Number(url.searchParams.get("days")) || 14))).map((c) => ({ email: c.email, names: c.names, title: c.title, at: c.at, savedBook: c.savedBook })) });
+      const b2 = await req.json().catch(() => ({}));
+      requireThat(b2.confirm === true && ["owner", "customers"].includes(b2.to), "Choose who receives this email.");
+      const r = await sendCharacterEmails(env2, { to: b2.to, owner: "cravenluke@gmail.com", only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, days: Math.min(30, Number(b2.days) || 14) });
+      requireThat(!r.error, r.error || "", 503);
+      return reply(r);
     }
     if (path === "/api/orders/admin" && req.method === "GET") {
       requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);

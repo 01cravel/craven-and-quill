@@ -563,7 +563,8 @@ async function wholeBookEmails(env,email){
 }
 async function v2Count(env,email){
   const r=await db(env,'SELECT stall_status,nudge_status FROM followup_v2 WHERE email=?1',email).first();
-  return (r?.stall_status?1:0)+(r?.nudge_status?1:0)+(await wholeBookEmails(env,email)).length;
+  let c=0;try{await env.DB.prepare(CHAR_TABLE).run();c=(await db(env,'SELECT 1 FROM character_sends WHERE email=?1',email).first())?1:0;}catch{}
+  return (r?.stall_status?1:0)+(r?.nudge_status?1:0)+c+(await wholeBookEmails(env,email)).length;
 }
 
 export function v2Message(kind,{names='',title='',link,unsub,today=Date.now()}){
@@ -680,4 +681,79 @@ export async function v2Status(env){
   }
   queue.sort((a,b)=>(a.reached===b.reached?0:a.reached==='pay page'?-1:1)||b.at.localeCompare(a.at));
   return {sent:{stall:c.stall||0,read:c.read_||0,unopened:c.unopened||0},paidAfter:c.paid||0,queue};
+}
+
+// ----- One-off character email (30 Nov 2026, Luke) -----
+// For shoppers who made a character, agreed to emails, never bought, and have had NO follow-up email of any kind.
+// Shows their own character and opens their saved book. Sent once per person, ever, and counts toward the cap of 3.
+const CHAR_TABLE='CREATE TABLE IF NOT EXISTS character_sends (email TEXT PRIMARY KEY, status TEXT NOT NULL, sent_at TEXT, provider_id TEXT)';
+async function ensureCharTables(env){await env.DB.prepare(CHAR_TABLE).run();await ensureV2(env);await ensureChaseTables(env);await env.DB.prepare(SEASON_TABLE).run();await ensureFollowupTable(env);}
+async function everEmailed(env,email){
+  const f=await db(env,'SELECT first_status,second_status FROM followup_sequences WHERE email=?1',email).first();
+  if(f?.first_status||f?.second_status)return true;
+  if(await db(env,'SELECT 1 FROM chase_steps WHERE email=?1 LIMIT 1',email).first())return true;
+  if(await db(env,'SELECT 1 FROM season_sends WHERE email=?1 LIMIT 1',email).first())return true;
+  if(await db(env,'SELECT 1 FROM character_sends WHERE email=?1',email).first())return true;
+  const v=await db(env,'SELECT stall_status,nudge_status FROM followup_v2 WHERE email=?1',email).first();
+  if(v?.stall_status||v?.nudge_status)return true;
+  return (await wholeBookEmails(env,email)).length>0;
+}
+export async function characterCandidates(env,days=14){
+  await ensureCharTables(env);
+  const since=new Date(Date.now()-days*86400000).toISOString();
+  const rows=(await db(env,"SELECT lower(email) AS email,MAX(created_at) AS at FROM preview_receipts WHERE status='succeeded' AND email IS NOT NULL AND created_at>?1 GROUP BY lower(email) ORDER BY at DESC",since).all()).results||[];
+  const out=[];
+  for(const r of rows){
+    if(V2_SKIP.test(r.email))continue;
+    const ok=await v2Allowed(env,r.email);if(!ok)continue;
+    if(!await hasCharacter(env,r.email))continue;
+    if(await everEmailed(env,r.email))continue;
+    const d=await detailsFor(env,r.email);
+    out.push({email:r.email,names:d?.names||'',title:d?.title||'',at:r.at,episode:ok.episode_id,savedBook:!!await openChaseLink(env,r.email)});
+  }
+  return out;
+}
+export function characterMessage({names='',title='',image,link,unsub,today=Date.now()}){
+  const name=String(names).trim().split(/\s+/)[0].slice(0,40),t=String(title).trim().slice(0,120),e=escapeHtml;
+  const N=name||'them',Np=name?poss(name):'their',book=t?`“${t}”`:`${Np} book`;
+  const xmas=today<XMAS_LAST_ORDER;
+  const subject=name?`${name} is still standing on page one`:'They’re still standing on page one';
+  const lines=[
+    `This is ${e(N)}. We drew ${name?'them':'this'} from the photo you sent us.`,
+    `The story is written. ${e(book)} is waiting, and ${e(N)} is standing on page one, ready for someone to turn it.`,
+    `Faces don’t stay the same for long. A book keeps this one exactly as it is today, on every page, for as long as it sits on the shelf.`
+  ];
+  const after=[xmas?'Order by 14 December and it arrives in time for Christmas.':'',`Your 10% first-order discount is already on. You see and approve every page before we print.`,'If you’d like anything changed, just reply and I’ll do it.'].filter(Boolean);
+  const p=x=>`<p style="margin:0 0 16px">${x}</p>`;
+  const html=`<!doctype html><html><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
+<p style="margin:0 0 16px">Hi,</p>${p(lines[0])}
+${image?`<p style="margin:0 0 20px"><img src="${e(image)}" width="480" alt="${e(name?name+', drawn as a storybook character':'Your storybook character')}" style="display:block;width:100%;max-width:480px;height:auto;border:0;border-radius:8px"></p>`:''}
+${lines.slice(1).map(p).join('')}
+<p style="margin:24px 0"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(name?`Finish ${Np} book`:'Finish the book')}</a></p>
+${after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
+<p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You made a free book preview with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
+  const strip=x=>x.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&');
+  const text=['Hi,',...lines.map(strip),`${name?`Finish ${Np} book`:'Finish the book'}: ${link}`,...after,'Luke\nCraven & Quill',`Unsubscribe: ${unsub}`].join('\n\n');
+  return {subject,html,text};
+}
+// to:'owner' sends the email for the first candidate to the owner only. to:'customers' sends to every candidate once.
+export async function sendCharacterEmails(env,{to,owner,only=null,days=14}){
+  if(!env.RESEND_API_KEY||!env.ORDER_EMAIL_FROM)return {error:'Email is not configured.'};
+  const list=(await characterCandidates(env,days)).filter(c=>!only||only.includes(c.email));
+  const out={candidates:list.length,accepted:0,unknown:0,skipped:0,sent:[]};
+  const build=async c=>characterMessage({names:c.names,title:c.title,image:`https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`,link:await savedBookLink(env,c.email,'character'),unsub:unsubFor(c.episode)});
+  if(to==='owner'){
+    if(!list.length)return out;const c=list[0],mail=await build(c);
+    const r=await v2Send(env,{email:owner,token:c.episode,mail:{...mail,subject:'[Test] '+mail.subject},key:`char-test-${c.episode}-${Date.now()}`});
+    return {...out,test:{for:c.email,accepted:r.accepted}};
+  }
+  if(to!=='customers')return {error:'Choose who receives this email.'};
+  for(const c of list){
+    if(!await v2Allowed(env,c.email)||await v2Count(env,c.email)>=V2_MAX){out.skipped++;continue;}
+    const claimed=await db(env,"INSERT INTO character_sends (email,status) VALUES (?1,'sending') ON CONFLICT(email) DO NOTHING RETURNING email",c.email).first();if(!claimed){out.skipped++;continue;}
+    const r=await v2Send(env,{email:c.email,token:c.episode,mail:await build(c),key:`char-${c.episode}`});
+    await db(env,'UPDATE character_sends SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4',r.accepted?'accepted':'unknown',now(),r.providerId,c.email).run();
+    out[r.accepted?'accepted':'unknown']++;out.sent.push(c.email);await new Promise(x=>setTimeout(x,600));
+  }
+  return out;
 }
