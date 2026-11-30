@@ -53520,11 +53520,11 @@ ${after.map(p).join("")}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p
   const text = ["Hi,", ...lines.map(strip), `${name5 ? `Finish ${Np} book` : "Finish the book"}: ${link}`, ...after, "Luke\nCraven & Quill", `Unsubscribe: ${unsub}`].join("\n\n");
   return { subject, html: html2, text };
 }
-async function sendCharacterEmails(env2, { to, owner, only = null, days = 14 }) {
+async function sendCharacterEmails(env2, { to, owner, only = null, days = 14, orderLink = null }) {
   if (!env2.RESEND_API_KEY || !env2.ORDER_EMAIL_FROM) return { error: "Email is not configured." };
   const list = (await characterCandidates(env2, days)).filter((c) => !only || only.includes(c.email));
   const out = { candidates: list.length, accepted: 0, unknown: 0, skipped: 0, sent: [] };
-  const build = async (c) => characterMessage({ names: c.names, title: c.title, image: `https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`, link: await savedBookLink(env2, c.email, "character"), unsub: unsubFor(c.episode) });
+  const build = async (c) => characterMessage({ names: c.names, title: c.title, image: `https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`, link: c.savedBook || !orderLink ? await savedBookLink(env2, c.email, "character") : await orderLink(c.email) || await savedBookLink(env2, c.email, "character"), unsub: unsubFor(c.episode) });
   if (to === "owner") {
     if (!list.length) return out;
     const c = list[0], mail = await build(c);
@@ -53598,11 +53598,18 @@ async function writeStory(env2, input2) {
 // src/orders.js
 var FIRST_ORDER_CODE = "FIRST10";
 async function runFollowups2(env2) {
-  return runFollowups(env2, { bookLink: async (o, query) => {
+  let rescued = null;
+  try {
+    rescued = await rescueUnsavedBooks(env2);
+  } catch {
+    console.error("Unsaved book rescue failed");
+  }
+  const r = await runFollowups(env2, { bookLink: async (o, query) => {
     const token = await privateKey(env2, o.data.privateKey, true);
     const page = o.data.preview && o.data.proofWeb?.hash === o.data.preview.hash ? "book.html" : "order.html";
     return `https://cravenandquill.com/${page}?id=${o.id}&${query}#key=${token}`;
   } });
+  return rescued && !rescued.skipped ? { ...r, rescued } : r;
 }
 var now2 = () => (/* @__PURE__ */ new Date()).toISOString();
 var uid = () => crypto.randomUUID();
@@ -53727,6 +53734,45 @@ async function madeFromDraft(env2, draftId, st) {
 }
 var emptyRecipient = () => ({ name: "", address: { line1: "", line2: "", townOrCity: "", stateOrCounty: "", postalOrZipCode: "", countryCode: "GB" } });
 var draftOrderId = async (draftId) => (await sha("from-draft:" + draftId)).slice(0, 32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+async function bookFromCharacter(env2, { id, email, names, preview, previewId, age, actor, kind }) {
+  const pic = await env2.BOOK_ASSETS.get("followup/" + await sha(email));
+  requireThat(pic, "This character picture has gone.", 404);
+  requireThat(env2.OPENAI_API_KEY, "Story writing is unavailable.", 503);
+  const written = await writeStory(env2, { names, secondName: "", age, mood: "classic", details: "", idea: CHARACTER_IDEA, changes: "", previousStory: null }), story = validStory(written.story);
+  requireThat(story, "The story could not be written this time. Nothing was saved. Try again.", 502);
+  const type = pic.httpMetadata?.contentType || "image/jpeg";
+  requireThat(/^image\/(?:jpeg|png|webp)$/.test(type), "This character picture cannot be used.", 409);
+  return storeOrder(env2, { id, token: crypto.randomUUID() + crypto.randomUUID(), email, size: "a4", preview, images: [new Uint8Array(await pic.arrayBuffer())], imageType: type, actor, kind, details: { measurement: null, names, age, story, recipient: emptyRecipient(), dedication: "", senderName: "", wishes: wishes({ mood: "classic", storyMode: "from-character", idea: "Everyday adventure (written from their character)" }), fromCharacter: { at: now2(), previewId } } });
+}
+async function rescueUnsavedBooks(env2) {
+  if (!env2.DB || !env2.BOOK_ASSETS || !env2.OPENAI_API_KEY) return { skipped: true };
+  await ensureFollowupTable(env2);
+  await ensureDetailsTable(env2);
+  await env2.DB.prepare("CREATE TABLE IF NOT EXISTS chase_links (email TEXT PRIMARY KEY, sealed TEXT NOT NULL, expires_at TEXT NOT NULL, updated_at TEXT NOT NULL)").run();
+  const t2 = Date.now();
+  const rows = (await q(env2, `SELECT f.email,COALESCE(d.names,'') names,p.id preview_id,p.created_at FROM preview_receipts p JOIN followup_sequences f ON f.email=lower(p.email) LEFT JOIN followup_details d ON d.email=f.email
+    WHERE p.status='succeeded' AND p.created_at<?1 AND p.created_at>?2 AND f.consent_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM customer_orders o WHERE lower(o.email)=f.email)
+    AND NOT EXISTS (SELECT 1 FROM customer_quotes c WHERE c.email=f.email AND c.offer_unsubscribed_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM chase_links l WHERE l.email=f.email)
+    GROUP BY f.email ORDER BY p.created_at DESC LIMIT 10`, new Date(t2 - 45 * 6e4).toISOString(), new Date(t2 - 3 * 864e5).toISOString()).all().catch(() => ({ results: [] }))).results || [];
+  const out = { made: 0, failed: 0 };
+  for (const r of rows) {
+    if (out.made + out.failed >= 3) break;
+    if (TEST_EMAIL.test(r.email) || !oneChild(r.names)) continue;
+    if (!await env2.BOOK_ASSETS.head("followup/" + await sha(r.email))) continue;
+    const id = await characterOrderId(r.email);
+    if (await q(env2, "SELECT 1 FROM customer_orders WHERE id=?1", id).first()) continue;
+    try {
+      await bookFromCharacter(env2, { id, email: r.email, names: oneChild(r.names), preview: { id: r.preview_id, created_at: r.created_at }, previewId: r.preview_id, age: "3-5", actor: "system", kind: "created_from_unsaved_character" });
+      out.made++;
+    } catch {
+      out.failed++;
+      console.error("Unsaved book rescue failed");
+    }
+  }
+  return out;
+}
 async function recentDrafts(env2) {
   const out = [];
   for (const l of await recentChaseLinks(env2)) {
@@ -54467,16 +54513,9 @@ You can stop offer emails here: ${unsubscribe}`;
       requireThat(age, "Age must be a whole number from 1 to 99.");
       const [c] = await olderCharacters(env2, email);
       requireThat(c, "This character is no longer available for a book.", 404);
-      const pic = await env2.BOOK_ASSETS.get("followup/" + await sha(email));
-      requireThat(pic, "This character picture has gone.", 404);
-      requireThat(env2.OPENAI_API_KEY, "Story writing is unavailable.", 503);
-      const written = await writeStory(env2, { names: c.names, secondName: "", age, mood: "classic", details: "", idea: CHARACTER_IDEA, changes: "", previousStory: null }), story = validStory(written.story);
-      requireThat(story, "The story could not be written this time. Nothing was saved. Try again.", 502);
-      const type = pic.httpMetadata?.contentType || "image/jpeg";
-      requireThat(/^image\/(?:jpeg|png|webp)$/.test(type), "This character picture cannot be used.", 409);
       let o2;
       try {
-        o2 = await storeOrder(env2, { id: id2, token: crypto.randomUUID() + crypto.randomUUID(), email, size: "a4", preview: c.preview, images: [new Uint8Array(await pic.arrayBuffer())], imageType: type, actor: "cravenluke@gmail.com", kind: "created_from_character", details: { measurement: null, names: c.names, age, story, recipient: emptyRecipient(), dedication: "", senderName: "", wishes: wishes({ mood: "classic", storyMode: "from-character", idea: "Everyday adventure (written by the owner desk from their character)" }), fromCharacter: { at: now2(), previewId: c.previewId } } });
+        o2 = await bookFromCharacter(env2, { id: id2, email, names: c.names, preview: c.preview, previewId: c.previewId, age, actor: "cravenluke@gmail.com", kind: "created_from_character" });
       } catch (e) {
         if (!await q(env2, "SELECT 1 FROM customer_orders WHERE id=?1", id2).first()) throw e;
         return reply({ order: publicOrder(await get(env2, id2), true), existing: true });
@@ -54533,7 +54572,12 @@ You can stop offer emails here: ${unsubscribe}`;
       if (req.method === "GET") return reply({ candidates: (await characterCandidates(env2, Math.min(30, Number(url.searchParams.get("days")) || 14))).map((c) => ({ email: c.email, names: c.names, title: c.title, at: c.at, savedBook: c.savedBook })) });
       const b2 = await req.json().catch(() => ({}));
       requireThat(b2.confirm === true && ["owner", "customers"].includes(b2.to), "Choose who receives this email.");
-      const r = await sendCharacterEmails(env2, { to: b2.to, owner: "cravenluke@gmail.com", only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, days: Math.min(30, Number(b2.days) || 14) });
+      const r = await sendCharacterEmails(env2, { to: b2.to, owner: "cravenluke@gmail.com", orderLink: async (email) => {
+        const row = await q(env2, "SELECT id,state FROM customer_orders WHERE lower(email)=?1 AND payment_status='unpaid' ORDER BY created_at DESC LIMIT 1", email).first();
+        if (!row) return null;
+        const d = JSON.parse(row.state);
+        return `https://cravenandquill.com/order.html?id=${row.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=character#key=${await privateKey(env2, d.privateKey, true)}`;
+      }, only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, days: Math.min(30, Number(b2.days) || 14) });
       requireThat(!r.error, r.error || "", 503);
       return reply(r);
     }
@@ -55233,6 +55277,7 @@ export {
   recordFollowupConsent,
   recordFollowupStage,
   recordPreviewChoice,
+  rescueUnsavedBooks,
   runArtworkJobs,
   runFollowups2 as runFollowups,
   runFollowupsV2,

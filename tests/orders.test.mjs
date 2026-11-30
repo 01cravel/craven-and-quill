@@ -608,3 +608,12 @@ test('character email goes once only to consenting shoppers never emailed before
  let r=await (await post('owner')).json();assert.equal(r.test.accepted,true);assert.deepEqual(sent[0].to,['cravenluke@gmail.com']);assert.match(sent[0].subject,/^\[Test\] Mia is still standing on page one/);assert.match(sent[0].html,/followup-character\?t=/);
  r=await (await post('customers')).json();assert.equal(r.accepted,1);assert.deepEqual(sent[1].to,['new@shopper.co.uk']);
  r=await (await post('customers')).json();assert.equal(r.candidates,0);assert.equal(sent.length,2);});
+test('unsaved books: a consenting shopper whose browser never saved their book gets one built from the kept character, once',async()=>{
+ const {rescueUnsavedBooks}=await import('../src/orders.js'),{ensureFollowupTable,saveFollowupDetails}=await import('../src/followups.js');const env=environment();env.OPENAI_API_KEY='test-key';let stories=0;
+ env.fetch=async(url)=>{if(String(url).includes('/v1/responses')){stories++;return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({focus:[],...story,title:'Maya and the Garden'})}]}]});}throw Error('unexpected '+url);};
+ await ensureFollowupTable(env);
+ const keep=async(email,hoursAgo,{consent=true}={})=>{const pid=crypto.randomUUID(),at=new Date(Date.now()-hoursAgo*3600000).toISOString();env.DB.sqlite.prepare("INSERT INTO preview_receipts(id,status,created_at,email) VALUES (?,'succeeded',?,?)").run(pid,at,email);env.DB.sqlite.prepare('INSERT INTO followup_sequences (email,episode_id,consent_text,consent_at,created_at,updated_at) VALUES (?,?,?,?,?,?)').run(email,crypto.randomUUID(),'test',consent?at:null,at,at);await saveFollowupDetails(env,email,'Maya','');await env.BOOK_ASSETS.put('followup/'+await sha(email),jpeg,{httpMetadata:{contentType:'image/jpeg'},customMetadata:{kind:'followup-character',previewId:pid}});};
+ await keep('lost@family.co.uk',2);await keep('justnow@family.co.uk',0.2);await keep('noconsent@family.co.uk',2,{consent:false});await keep('tooold@family.co.uk',24*5);
+ let r=await rescueUnsavedBooks(env);assert.deepEqual(r,{made:1,failed:0});assert.equal(stories,1);
+ const rows=env.DB.sqlite.prepare('SELECT email,payment_status FROM customer_orders').all();assert.deepEqual(rows.map(x=>x.email),['lost@family.co.uk']);assert.equal(rows[0].payment_status,'unpaid');
+ r=await rescueUnsavedBooks(env);assert.deepEqual(r,{made:0,failed:0});assert.equal(stories,1,'never built twice');});

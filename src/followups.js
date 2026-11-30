@@ -746,11 +746,11 @@ ${after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p
   return {subject,html,text};
 }
 // to:'owner' sends the email for the first candidate to the owner only. to:'customers' sends to every candidate once.
-export async function sendCharacterEmails(env,{to,owner,only=null,days=14}){
+export async function sendCharacterEmails(env,{to,owner,only=null,days=14,orderLink=null}){
   if(!env.RESEND_API_KEY||!env.ORDER_EMAIL_FROM)return {error:'Email is not configured.'};
   const list=(await characterCandidates(env,days)).filter(c=>!only||only.includes(c.email));
   const out={candidates:list.length,accepted:0,unknown:0,skipped:0,sent:[]};
-  const build=async c=>characterMessage({names:c.names,title:c.title,image:`https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`,link:await savedBookLink(env,c.email,'character'),unsub:unsubFor(c.episode)});
+  const build=async c=>characterMessage({names:c.names,title:c.title,image:`https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`,link:c.savedBook||!orderLink?await savedBookLink(env,c.email,'character'):(await orderLink(c.email)||await savedBookLink(env,c.email,'character')),unsub:unsubFor(c.episode)});
   if(to==='owner'){
     if(!list.length)return out;const c=list[0],mail=await build(c);
     const r=await v2Send(env,{email:owner,token:c.episode,mail:{...mail,subject:'[Test] '+mail.subject},key:`char-test-${c.episode}-${Date.now()}`});
