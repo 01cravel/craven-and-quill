@@ -114,8 +114,8 @@ function scrollToStepTop(number){
 // Names typed in lower case ("luke craven") show and print as "Luke Craven". Capitals already typed are kept.
 function niceName(v){return v.replace(/(^|[\s\-'’])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());}
 function showStep(number){
-  const order=[1,9,2,5,11];
-  number={3:9,13:11,12:9,7:11,10:5,8:9,6:11}[number]||number;
+  const order=[1,9,2,5,6,11];
+  number={3:9,13:11,12:9,7:11,10:5,8:9}[number]||number;
   if(!order.includes(number)&&number!==4)number=1;
   const previous=state.step;
   if(number===2)syncEarlyEmail();
@@ -126,7 +126,7 @@ function showStep(number){
   if(number===9)configureBrief();
   $$('.step').forEach(step=>{const active=Number(step.dataset.step)===number;step.hidden=!active;step.classList.toggle('active',active);});
   $$('.journey-step').forEach(item=>{const n=Number(item.dataset.progress);const at=order.indexOf(number===4?5:number);item.classList.toggle('active',order.indexOf(n)===at);item.classList.toggle('done',order.indexOf(n)<at);});
-  const names={1:'Their name',9:'About them',2:'Their photo',4:'Their story',5:'Their book',11:'Delivery and pay'};
+  const names={1:'Their name',9:'About them',2:'Their photo',4:'Their story',5:'Their book',6:'Book size',11:'Delivery and pay'};
   const visibleStep=order.indexOf(number===4?5:number)+1;$('#progress-num').textContent=visibleStep;$('#progress-name').textContent=`Step ${visibleStep} of ${order.length}: ${names[number]}`;$('#progress-fill').style.width=`${visibleStep/order.length*100}%`;
   $('.journey').setAttribute('aria-label',`Step ${visibleStep} of ${order.length}: ${names[number]}`);
   if(number===11)queueMicrotask(()=>void prepareAddressStep());
@@ -1306,8 +1306,9 @@ function renderPagesList(){
     else{fig.dataset.state='painting';if(!fig.querySelector('.page-wait'))fig.innerHTML=`<span class="page-wait"><i aria-hidden="true"></i>Painting page ${i+1}</span>`;}
     li.querySelector('.page-num').textContent=`Page ${i+1}`;li.querySelector('p').textContent=state.storyDraft.spreads[i].text;
   });
+  const cov=$('#pages-cover');if(cov&&state.characterImages[0]){const key=state.characterImages[0].slice(-40)+'|'+(state.storyDraft.title||'');if(cov.dataset.key!==key){cov.dataset.key=key;cov.replaceChildren(bookCoverFace());const lab=document.createElement('span');lab.className='pages-cover-label';lab.textContent='Front cover';cov.append(lab);}}
   const busy=pageJobs.size>0&&drawn<3,status=$('#pages-status');
-  status.textContent=drawn===3?'All 3 pages are ready. Scroll down to read them.':busy?`Painting page ${drawn+1} of 3. About a minute in all.`:drawn?`${drawn} of 3 pages ready.`:'Starting the painting now.';
+  status.textContent=drawn===3?'All 3 pages are ready. Scroll down to read the story.':busy?`Painting page ${drawn+1} of 3. About a minute in all.`:drawn?`${drawn} of 3 pages ready.`:'Starting the painting now.';
   status.classList.toggle('busy',busy);
 }
 function updateMeet(){

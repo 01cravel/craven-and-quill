@@ -1502,3 +1502,20 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 .step[data-step="11"] .size-pick .product strong span{display:inline;padding:0;border:0;background:none;border-radius:0}
 .step[data-step="11"] .size-pick .product .current-price{font:600 1.05rem/1.2 inherit;letter-spacing:0;color:var(--ink)}
 @media (min-width:900px){.pages-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.page-words p{font-size:.98rem}.meet-art{max-width:300px}}
+
+/* 30 Nov (2): checklist icons no longer collide with an older style; the opening of the book with its cover */
+#making-state .make-list li{padding:0 0 0 30px;border:0;color:var(--muted);font-weight:400}
+#making-state .make-list li:before{content:"";margin:-9px 0 0}
+#making-state .make-list li.now{color:var(--ink);font-weight:600}
+#making-state .make-list li.done{color:var(--ink);font-weight:500}
+#making-state .make-list li.done:before{content:"";color:transparent}
+.pages-sub{margin:6px 0 4px;color:var(--ink);font-size:1rem}
+.pages-cover{position:relative;margin:4px auto 18px;max-width:300px}
+.pages-cover .pb3-cover{position:relative;aspect-ratio:3/4;border-radius:6px 14px 14px 6px;overflow:hidden;background:#1f3a33;box-shadow:0 18px 36px -20px rgba(23,51,44,.6),inset 6px 0 0 rgba(0,0,0,.18)}
+.pages-cover .pb3-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.pages-cover .pbook-cover-copy{position:absolute;left:0;right:0;bottom:0;padding:40px 14px 14px;background:linear-gradient(transparent,rgba(10,25,20,.85));color:#fff;text-align:center}
+.pages-cover .pbook-cover-copy p{margin:0;font-size:.75rem;opacity:.9}
+.pages-cover .pbook-cover-copy h3{margin:4px 0 0;font:400 1.25rem/1.15 Story,Georgia,serif;color:#fff}
+.pages-cover-label,.page-num{display:block;font-size:.8rem;color:var(--muted);font-weight:600}
+.pages-cover-label{text-align:center;margin-top:8px}
+.page-pic[data-state="done"] img{max-height:58vh;object-fit:cover;object-position:center top}
