@@ -591,3 +591,11 @@ test('28 Nov: FIRST10 survives checkout, so Ziina is asked for the discounted pr
  let asked=null;env.fetch=async(url,opts)=>{env.calls.push({url,opts});if(opts.method==='POST'){asked=JSON.parse(opts.body).amount;return Response.json(intent(env,asked));}return Response.json(intent(env,asked,'requires_payment_instrument'));};
  r=await request(env,'/'+id+'/checkout',{revision:o.revision});assert.equal(r.status,200);assert.equal(asked,want);assert.equal((await state(env,id)).amount,want);
 });
+test('owner can record approval for a customer who never replied; customer cannot use it and it is logged',async()=>{const env=environment(),{id}=await create(env);await paid(env,id);let o=await upload(env,id);
+ assert.equal((await request(env,'/'+id+'/approve-for-customer',{revision:o.revision,confirm:true,proofHash:o.proof.hash,reason:'No reply after nudge'})).status,403);
+ assert.equal((await request(env,'/'+id+'/approve-for-customer',{revision:o.revision,confirm:true,proofHash:'stale',reason:'No reply after nudge'},{admin:true})).status,409);
+ assert.equal((await request(env,'/'+id+'/approve-for-customer',{revision:o.revision,confirm:true,proofHash:o.proof.hash,reason:''},{admin:true})).status,400);
+ const r=await request(env,'/'+id+'/approve-for-customer',{revision:o.revision,confirm:true,proofHash:o.proof.hash,reason:'No reply after nudge'},{admin:true});assert.equal(r.status,200);o=await r.json();assert.equal(o.status,'awaiting_approval');assert.equal(o.customerApprovedByOwner,'No reply after nudge');
+ const row=await state(env,id);assert.equal(row.data.customerApproved.hash,row.data.proof.hash);assert.ok(row.data.customerApproved.byOwner);
+ assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM order_audit WHERE order_id=? AND kind='customer_approved_by_owner'").get(id).n,1);
+ const after=await request(env,'/'+id+'/approve',{revision:o.revision,checkedPages:true,checkedQuality:true,checkedAddress:true,proofHash:o.proof.hash},{admin:true});assert.equal(after.status,200);assert.equal(env.calls.length,0);});
