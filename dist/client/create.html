@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
   <link rel="preload" href="assets/story-serif.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="create.css?v=fu2-1">
+  <link rel="stylesheet" href="create.css?v=flow5-1">
 </head>
 <body>
   <a class="skip" href="#maker">Skip to story maker</a>
@@ -20,13 +20,7 @@
   <header class="app-header">
     <span class="brand"><img src="assets/logo-mark-on-white.png?v=gold-alpha-20261026" width="420" height="401" alt=""><span>Craven &amp; Quill</span></span>
     <nav class="journey" aria-label="Your progress">
-      <span class="journey-step active" data-progress="1"><b>1</b><em>Name</em></span>
-      <span class="journey-step" data-progress="8"><b>2</b><em>Age</em></span>
-      <span class="journey-step" data-progress="9"><b>3</b><em>Loves</em></span>
-      <span class="journey-step" data-progress="2"><b>4</b><em>Photo</em></span>
-      <span class="journey-step" data-progress="5"><b>5</b><em>Their book</em></span>
-      <span class="journey-step" data-progress="6"><b>6</b><em>Size</em></span>
-      <span class="journey-step" data-progress="11"><b>7</b><em>Delivery &amp; pay</em></span>
+      <span class="journey-step active" data-progress="1"><b>1</b><em>Name</em></span> <span class="journey-step" data-progress="9"><b>2</b><em>About them</em></span> <span class="journey-step" data-progress="2"><b>3</b><em>Photo</em></span> <span class="journey-step" data-progress="5"><b>4</b><em>Their book</em></span> <span class="journey-step" data-progress="11"><b>5</b><em>Delivery and pay</em></span>
     </nav>
     <div class="top-flip">
       <div class="top-face top-front"><div class="progress-mini" aria-hidden="true"><span class="progress-label"><b id="progress-num" hidden>1</b><em id="progress-name">Their name</em></span><span class="progress-bar"><i id="progress-fill"></i></span></div></div>
@@ -61,24 +55,16 @@
           <div class="hb-field"><label class="hb-label" for="names">Their first name</label>
           <input id="names" enterkeyhint="next" name="names" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Type it here" required>
           <p class="proof"><span class="proof-stars" aria-hidden="true"></span><b>4.9</b><span class="visually-hidden">out of 5 rating,</span><span class="proof-rule" aria-hidden="true"></span><span>3,000+ of our books sold</span></p>
-          <div class="error" id="step-1-error" role="alert"></div></div>
-          <div class="step-actions step-actions-single"><button class="next" type="button" data-next="8">Continue <span>→</span></button></div>
+          <p class="start-promise"><b>Free preview.</b> About 2 minutes. No card needed.</p><div class="error" id="step-1-error" role="alert"></div></div>
+          <div class="step-actions step-actions-single"><button class="next" type="button" data-next="9">Continue <span>→</span></button></div>
         </section>
 
 <section class="step" data-step="8" aria-labelledby="step-8-title" hidden><h1 id="step-8-title">How old are they?</h1><p class="intro">Every page is written to suit their age.</p>
-          <fieldset>
-            <legend>Their age</legend>
-            <div class="choice-grid age-list">
-              <label class="choice age-card"><input type="radio" name="age" value="3-5"><span><b>Age 3–5</b><small>Short, simple sentences</small><em class="age-sample" data-s="{n} found a red ball. Bounce!">Your hero found a big red ball. Bounce, bounce, bounce!</em></span></label>
-              <label class="choice age-card"><input type="radio" name="age" value="6-8"><span><b>Age 6–8</b><small>A clear, lively story</small><em class="age-sample" data-s="Today was the big day for {n}.">Your hero laced up their boots. Today was the big day.</em></span></label>
-              <label class="choice age-card"><input type="radio" name="age" value="9-12"><span><b>Age 9–12</b><small>Richer plot and language</small><em class="age-sample" data-s="Nobody believed {n} could do it.">Nobody believed Your hero could do it. Nobody, except Your hero.</em></span></label>
-              <label class="choice age-card"><input type="radio" name="age" value="teen-adult"><span><b>Teen or adult</b><small>More detail and depth</small><em class="age-sample" data-s="{n} never forgot that night.">Years later, Your hero would still smile about the day it all began.</em></span></label>
-            </div>
-          </fieldset>
+          
 <div class="error" id="step-8-error" role="alert"></div><div class="step-actions"><button class="back" type="button" data-back="1">Back</button><button class="next" type="button" data-next="9">Continue <span>→</span></button></div></section>
         <section class="step" data-step="2" aria-labelledby="step-2-title" hidden>
                     <h1 id="step-2-title">Drop in a photo.</h1>
-          <p class="intro">One clear face photo is enough. We start drawing straight away.</p>
+          <p class="intro">One clear photo of their face is enough.</p> <ul class="photo-rules" aria-label="What makes a good photo"><li class="ok"><img src="assets/example-photo.webp" alt="" width="64" height="64"><span>Face forward, close up</span></li><li class="no"><span class="rule-x" aria-hidden="true">×</span><span>Not far away or in a group</span></li><li class="no"><span class="rule-x" aria-hidden="true">×</span><span>No sunglasses or hats</span></li></ul>
           
           <div id="second-person" hidden>
             <label for="second-name">Who else is in the story?</label>
@@ -86,7 +72,7 @@
           </div>
 
           <div class="upload-wrap">
-            <label class="upload" for="photos"><span class="upload-icon">+</span><strong>Add a clear photo</strong><small>Face forward, both eyes clear, no sunglasses.</small></label>
+            <label class="upload" for="photos"><span class="upload-icon">+</span><strong>Add a clear photo</strong><small>Choose one from your phone, or take one now.</small></label>
             <input id="photos" name="photos" type="file" accept="image/*,.heic,.heif,.avif" required aria-label="Add a clear photo">
           </div>
           <div class="photo-list" id="photo-list" data-clarity-mask="true"></div>
@@ -105,14 +91,22 @@
             <label class="no-followups"><input type="checkbox" id="no-followups"> Just the link, please. No other emails.</label>
           </div>
 
-          <div class="error" id="step-2-error" role="alert"></div>
-          <div class="step-actions"><button class="back" type="button" data-back="9">Back</button><button class="next" id="photo-continue" type="button" data-next="5" disabled>Continue <span>→</span></button></div>
+          <p class="photo-next" id="photo-next">Next, we draw <span data-first-name>them</span> as a storybook character. It takes about a minute and it’s free.</p> <div class="error" id="step-2-error" role="alert"></div>
+          <div class="step-actions"><button class="back" type="button" data-back="9">Back</button><button class="next" id="photo-continue" type="button" data-next="5" disabled>Draw <span data-first-name>them</span> <span>→</span></button></div>
         </section>
 
 <section class="step" data-step="9" aria-labelledby="step-9-title" hidden><h1 id="step-9-title">What do they love?</h1>
           
 <p class="brief-label" id="brief-intro" hidden>What do they love? Tap a few.</p>
-<div id="interests-options"><div class="field-head"><span class="field-label" id="love-label">What do they love?</span><span class="field-hint" id="love-count" aria-live="polite">Tap two or three</span></div><p class="love-line" id="love-line" aria-live="polite"></p><div class="like-chips" id="like-chips" role="group" aria-labelledby="love-label"></div><label for="love-extra">Anything else about them? <span>Optional</span></label><textarea id="love-extra" rows="1" maxlength="600" placeholder="For example, they want to be a vet." aria-describedby="personal-details-note"></textarea><textarea id="personal-details" name="personal-details" maxlength="800" hidden aria-hidden="true" tabindex="-1"></textarea><p class="privacy-line" id="personal-details-note">No surnames or school names, please.</p></div>
+<fieldset class="about-age">
+            <legend class="field-label" id="age-label">How old are they?</legend>
+            <div class="choice-grid age-list">
+              <label class="choice age-card"><input type="radio" name="age" value="3-5"><span><b>Age 3–5</b><small>Short, simple sentences</small><em class="age-sample" data-s="{n} found a red ball. Bounce!">Your hero found a big red ball. Bounce, bounce, bounce!</em></span></label>
+              <label class="choice age-card"><input type="radio" name="age" value="6-8"><span><b>Age 6–8</b><small>A clear, lively story</small><em class="age-sample" data-s="Today was the big day for {n}.">Your hero laced up their boots. Today was the big day.</em></span></label>
+              <label class="choice age-card"><input type="radio" name="age" value="9-12"><span><b>Age 9–12</b><small>Richer plot and language</small><em class="age-sample" data-s="Nobody believed {n} could do it.">Nobody believed Your hero could do it. Nobody, except Your hero.</em></span></label>
+              <label class="choice age-card"><input type="radio" name="age" value="teen-adult"><span><b>Teen or adult</b><small>More detail and depth</small><em class="age-sample" data-s="{n} never forgot that night.">Years later, Your hero would still smile about the day it all began.</em></span></label>
+            </div>
+          </fieldset> <div id="interests-options"><div class="field-head"><span class="field-label" id="love-label">What do they love?</span><span class="field-hint" id="love-count" aria-live="polite">Tap two or three</span></div><p class="love-line" id="love-line" aria-live="polite"></p><div class="like-chips" id="like-chips" role="group" aria-labelledby="love-label"></div><label for="love-extra">Anything else about them? <span>Optional</span></label><textarea id="love-extra" rows="1" maxlength="600" placeholder="For example, they want to be a vet." aria-describedby="personal-details-note"></textarea><textarea id="personal-details" name="personal-details" maxlength="800" hidden aria-hidden="true" tabindex="-1"></textarea><p class="privacy-line" id="personal-details-note">No surnames or school names, please.</p></div>
           <div id="own-options" hidden>
             <label for="own-idea">What should happen? <span>Required</span></label>
             <textarea id="own-idea" name="own-idea" rows="5" maxlength="500" placeholder="For example, Leo finds three friendly aliens above Dubai and helps them get home."></textarea>
@@ -129,7 +123,7 @@
 
             </div>
           </fieldset>
-          <div class="error" id="step-9-error" role="alert"></div><div class="step-actions"><button class="back" type="button" data-back="8">Back</button><button class="next" type="button" data-next="2">Continue <span>→</span></button></div></section>
+          <div class="error" id="step-9-error" role="alert"></div><div class="step-actions"><button class="back" type="button" data-back="1">Back</button><button class="next" type="button" data-next="2">Continue <span>→</span></button></div></section>
         <section class="step" data-step="3" aria-labelledby="step-3-title" hidden>
           <p class="eyebrow">Story direction</p>
           <h1 id="step-3-title">How should the story feel?</h1>
@@ -177,12 +171,27 @@
             <div class="drawing-progress" id="drawing-progress" data-phase="saving">
               <p id="drawing-stage" class="sketch-stage" role="status">Getting started</p>
               <div class="ink-track" id="drawing-bar" role="progressbar" aria-label="Drawing their character" aria-valuetext="Getting started"><span class="ink-flow"></span></div>
-              <p id="drawing-note" class="sketch-note">Usually under a minute.</p>
+              <p id="drawing-note" class="sketch-note">Usually under a minute.</p> <ol class="make-list" id="make-list" aria-label="What we’re doing"><li data-k="photo">Reading the photo</li><li data-k="draw">Drawing <span data-first-name>them</span> as a character</li><li data-k="story">Writing <span data-first-name-s>their</span> story</li></ol> <p class="make-safe" id="make-safe" hidden>We’ll also email you the link, so it’s safe to leave this page.</p>
             </div>
             <div class="generation-error" id="generation-error" role="alert" hidden><p id="generation-error-copy">We could not draw the character this time.</p><button type="button" id="retry-generation">Try again</button><div id="blocked-actions" hidden><button type="button" id="change-photo">Change photo</button><button type="button" id="change-story">Change story</button></div></div>
           </div>
 
           <div id="result-state" hidden>
+<div class="meet" id="meet-state" hidden>
+ <h2 class="meet-title" id="meet-title" tabindex="-1">Meet <span data-first-name>your star</span>.</h2>
+ <p class="meet-sub">This is how <span data-first-name>they</span> will look on every page of the book.</p>
+ <figure class="meet-art" id="meet-art"><img id="meet-image" alt=""><img id="meet-image-second" alt="" hidden></figure>
+ <button type="button" class="meet-go" id="draw-pages">Draw <span data-first-name-s>their</span> first 3 pages</button>
+ <p class="meet-note">Free. Takes about a minute.</p>
+ <button type="button" class="text-link meet-redo" id="meet-new-photo">Try a different photo</button>
+</div>
+<div class="pages" id="pages-state" hidden>
+ <h2 class="pages-title" id="pages-title" tabindex="-1"><span data-first-name-s>Their</span> first 3 pages.</h2>
+ <p class="pages-status" id="pages-status" role="status"></p>
+ <ol class="pages-list" id="pages-list"></ol>
+ <p class="pages-rest">The other 7 pages are drawn after you order. You see and approve the whole book before we print it.</p>
+</div>
+
             <section class="first-page" aria-labelledby="first-page-title">
               <div class="page-preview-heading"><h2 id="first-page-title">Their book.</h2><p class="reveal-sub" role="status"><span class="paint-dot" aria-hidden="true"></span><span id="reveal-text">Painting pages 1 to 3 now.</span></p><p class="proof trust-top"><span class="proof-stars" aria-hidden="true"></span><b>4.9</b><span class="visually-hidden">out of 5 rating,</span><span class="proof-rule" aria-hidden="true"></span><span>3,000+ of our books sold</span></p><p hidden><span id="result-story-title"></span></p></div>
 <div class="pbook" id="preview-book">
@@ -206,7 +215,7 @@
               <div id="locked-dots" hidden></div>
             </section>
 <div class="error" id="step-5-error" role="alert"></div>
-            <div class="step-actions"><button class="back" type="button" data-back="2">Back</button><button class="next" id="choose-book" type="button" data-next="6" disabled>Next</button><button type="button" class="email-book" id="email-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg><span id="email-book-text">Not ready? Email me my book</span></button></div>
+            <div class="step-actions"><button class="back" type="button" data-back="2">Back</button><button class="next" id="choose-book" type="button" data-next="11" disabled>Choose size and delivery</button><button type="button" class="email-book" id="email-book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"/></svg><span id="email-book-text">Not ready? Email me my book</span></button></div>
             </div>
         </section>
 
@@ -215,13 +224,7 @@
 <section class="step size-step" data-step="6" aria-labelledby="step-6-title" hidden>
           <h1 id="step-6-title" tabindex="-1">Pick <span id="size-name">their</span> book</h1>
           <p class="intro">Both are proper hardbacks with the same 24 pages.</p>
-          <fieldset class="size-pick" id="size-pick">
-            <legend class="visually-hidden">Book format</legend>
-            <div class="product-options size-options">
-              <label class="product"><input type="radio" name="product" value="a4" data-price="29.99" checked><span><b>A4 hardback</b><small>21 × 29.7 cm</small><strong><del data-offer>£39.99</del><span class="current-price">£29.99</span></strong><small class="offer-label" data-offer>£10 off</small></span></label>
-              <label class="product"><input type="radio" name="product" value="a5" data-price="24.99"><span><b>A5 hardback</b><small>14.8 × 21 cm</small><strong><del data-offer>£34.99</del><span class="current-price">£24.99</span></strong><small class="offer-label" data-offer>£10 off</small></span></label>
-            </div>
-            </fieldset>
+          
           <ul class="arrives" aria-label="What arrives">
                 <li><b>A proper hardback</b><span>Matte cover on rigid board, made to keep</span></li>
                 <li><b>24 full-colour pages</b><span>Thick 200gsm gloss paper, a picture on every spread</span></li>
@@ -271,8 +274,13 @@
 
 
 <div class="error" id="step-11-error" role="alert"></div>
-          <p class="hold-clock" data-hold-clock role="timer" hidden></p>
-          <section class="order-total" aria-label="Your order"><div class="order-book order-line" id="order-book"><img id="order-art" alt="" width="44" height="44" hidden><span class="order-book-name"><b id="order-for">Their book</b><small id="order-label">A4 hardback</small></span><span><del id="order-was" hidden></del> <span id="order-book-price">£29.99</span></span></div><div class="order-lines"><span class="order-line order-discount" id="order-discount-line" hidden><span>First order 10% off</span><span id="order-discount">−£3.00</span></span><span class="order-line order-postage"><span>UK postage</span><span id="order-postage">£3.99</span></span></div><div class="order-sum"><span>Total</span><strong id="order-price">£33.98</strong></div><p class="order-offer" id="order-offer" hidden><span id="order-offer-what">£10 off</span> held for <b id="order-offer-time">60:00</b></p></section>
+          <fieldset class="size-pick" id="size-pick">
+            <legend class="field-label">Book size</legend>
+            <div class="product-options size-options">
+              <label class="product"><input type="radio" name="product" value="a4" data-price="29.99" checked><span><b>A4 hardback</b><small>21 × 29.7 cm</small><strong><del data-offer>£39.99</del><span class="current-price">£29.99</span></strong><small class="offer-label" data-offer>£10 off</small></span></label>
+              <label class="product"><input type="radio" name="product" value="a5" data-price="24.99"><span><b>A5 hardback</b><small>14.8 × 21 cm</small><strong><del data-offer>£34.99</del><span class="current-price">£24.99</span></strong><small class="offer-label" data-offer>£10 off</small></span></label>
+            </div>
+            </fieldset> <p class="hold-clock" data-hold-clock role="timer" hidden></p> <section class="order-total" aria-label="Your order"><div class="order-book order-line" id="order-book"><img id="order-art" alt="" width="44" height="44" hidden><span class="order-book-name"><b id="order-for">Their book</b><small id="order-label">A4 hardback</small></span><span><del id="order-was" hidden></del> <span id="order-book-price">£29.99</span></span></div><div class="order-lines"><span class="order-line order-discount" id="order-discount-line" hidden><span>First order 10% off</span><span id="order-discount">−£3.00</span></span><span class="order-line order-postage"><span>UK postage</span><span id="order-postage">£3.99</span></span></div><div class="order-sum"><span>Total</span><strong id="order-price">£33.98</strong></div><p class="order-offer" id="order-offer" hidden><span id="order-offer-what">£10 off</span> held for <b id="order-offer-time">60:00</b></p></section>
           <details class="gift-optional" id="gift-optional" hidden><summary>Add a message inside <span>Optional</span></summary><p class="gift-optional-note">Printed on the first page, the moment they open the cover.</p><label for="sender-name">Who is it from? <span>Optional</span></label><input id="sender-name" name="sender-name" maxlength="80" autocomplete="off" placeholder="For example, Mum and Dad"><label for="dedication">Your message <span>Optional</span></label><textarea id="dedication" maxlength="300" rows="3" placeholder="For all the adventures still to come."></textarea></details>
           <p id="offer-code-note" class="privacy-line" hidden></p>
           <div class="offer-code-field" id="offer-code-field" hidden><label for="offer-code">Discount code</label><input id="offer-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="CQ… or FIRST10"></div>
@@ -295,7 +303,7 @@
             </div>
           </div>
           </div>
-          <div class="step-actions"><button class="back" type="button" data-back="6">Back</button><button class="back" type="button" id="back-who">Back</button><button class="next" type="button" id="to-address">Continue <span>→</span></button><button class="next checkout-button" id="join-launch" type="button"><span class="cta-text">Pay securely</span> <svg class="cta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></button></div>
+          <div class="step-actions"><button class="back" type="button" data-back="5">Back</button><button class="back" type="button" id="back-who">Back</button><button class="next" type="button" id="to-address">Continue <span>→</span></button><button class="next checkout-button" id="join-launch" type="button"><span class="cta-text">Pay <span data-cta-price>£33.98</span></span> <svg class="cta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></button></div>
           <div hidden><span id="review-art"></span><span id="review-text"></span><span id="review-folio"></span><span id="review-pos"></span><button id="review-prev" type="button"></button><button id="review-next" type="button"></button><span id="review-spread"></span><span id="review-chapter"></span><span class="review-art-page"></span><span class="art-badge"></span><span id="delivery-summary"></span><button id="open-examples" type="button"></button></div>
         </section>
         <dialog class="examples-dialog" id="examples-dialog" aria-labelledby="examples-title">
@@ -314,6 +322,6 @@
   <script src="preview-progress.js?v=magic-2" defer></script>
   <script src="keyboard-layout.js?v=54" defer></script>
   <dialog id="choose-saved-book" aria-labelledby="saved-book-heading"><h2 id="saved-book-heading">You have a saved book</h2><p>Continue your saved book, or replace this device’s draft with the new story idea.</p><form method="dialog"><button value="saved" autofocus>Continue saved book</button> <button value="new">Start the new idea</button></form></dialog>
-  <script src="story-starts.js?v=1" defer></script><script src="create.js?v=fu2-1" defer></script><script src="draft-save.js?v=save-preview-2" defer></script>
+  <script src="story-starts.js?v=1" defer></script><script src="create.js?v=flow5-1" defer></script><script src="draft-save.js?v=save-preview-2" defer></script>
 </body>
 </html>

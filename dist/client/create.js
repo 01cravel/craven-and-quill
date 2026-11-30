@@ -12,7 +12,7 @@ let onFirstScreen=true,firstScreenSeconds=0;
 window.cqMeasurement?.record('timer_on');
 setInterval(()=>{if(!onFirstScreen||document.visibilityState!=='visible')return;firstScreenSeconds++;if([5,15,30,60].includes(firstScreenSeconds))window.cqMeasurement?.record('stay_'+firstScreenSeconds+'s');},1000);
 $('#names').addEventListener('input',()=>window.cqMeasurement?.record('name_typed'),{once:true});
-$('.step[data-step="1"] [data-next="8"]').addEventListener('click',()=>window.cqMeasurement?.record('start_tapped'));
+$('.step[data-step="1"] [data-next="9"]').addEventListener('click',()=>window.cqMeasurement?.record('start_tapped'));
 // Record what went wrong, not just that something did, so the owner can tell a broken page from in-app browser noise.
 addEventListener('error',e=>window.cqMeasurement?.record('page_error',`${e.message||'Error'} at ${String(e.filename||'unknown').split('/').pop().split('?')[0]||'unknown'}:${e.lineno||0}`));
 addEventListener('unhandledrejection',e=>window.cqMeasurement?.record('page_error',`Promise: ${String(e.reason?.message||e.reason||'unknown')}`));
@@ -114,26 +114,26 @@ function scrollToStepTop(number){
 // Names typed in lower case ("luke craven") show and print as "Luke Craven". Capitals already typed are kept.
 function niceName(v){return v.replace(/(^|[\s\-'’])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());}
 function showStep(number){
-  const order=[1,8,9,2,5,6,11];
-  number={3:9,13:11,12:9,7:11,10:5}[number]||number;
+  const order=[1,9,2,5,11];
+  number={3:9,13:11,12:9,7:11,10:5,8:9,6:11}[number]||number;
   if(!order.includes(number)&&number!==4)number=1;
   const previous=state.step;
   if(number===2)syncEarlyEmail();
   document.documentElement.style.setProperty('--step-direction',order.indexOf(number)<order.indexOf(previous)?'-1':'1');
   state.step=number;keepStepFields();
   if(number===2){updatePhotoGate();renderPhotoThumbnails(state.photos);}
-  if(number===11){updateProduct();defaultSendTo();updateSendTo(true);showKnownEmail();if(previous!==11)payStage('who');}
+  if(number===11){updateProduct();defaultSendTo();updateSendTo(true);showKnownEmail();if(previous!==11){payStage('who');followupStage('size');}}
   if(number===9)configureBrief();
   $$('.step').forEach(step=>{const active=Number(step.dataset.step)===number;step.hidden=!active;step.classList.toggle('active',active);});
   $$('.journey-step').forEach(item=>{const n=Number(item.dataset.progress);const at=order.indexOf(number===4?5:number);item.classList.toggle('active',order.indexOf(n)===at);item.classList.toggle('done',order.indexOf(n)<at);});
-  const names={1:'Their name',8:'Their age',2:'Their photo',9:'What they love',4:'Their story',5:'Their book',6:'Book size',13:'Your message',11:'Delivery & pay'};
-  const visibleStep=order.indexOf(number===4?5:number)+1;$('#progress-num').textContent=visibleStep;$('#progress-name').textContent=names[number];$('#progress-fill').style.width=`${visibleStep/order.length*100}%`;
+  const names={1:'Their name',9:'About them',2:'Their photo',4:'Their story',5:'Their book',11:'Delivery and pay'};
+  const visibleStep=order.indexOf(number===4?5:number)+1;$('#progress-num').textContent=visibleStep;$('#progress-name').textContent=`Step ${visibleStep} of ${order.length}: ${names[number]}`;$('#progress-fill').style.width=`${visibleStep/order.length*100}%`;
   $('.journey').setAttribute('aria-label',`Step ${visibleStep} of ${order.length}: ${names[number]}`);
   if(number===11)queueMicrotask(()=>void prepareAddressStep());
   document.body.dataset.step=number;
   if(number===4&&state.storyDraft)requestAnimationFrame(()=>turnStoryPage(state.storyPage,'instant'));
   if(number===5||number===6||number===11)void refreshHold();else document.body.classList.remove('hold-on');
-  if(number===5){ensurePreview();updateReveal();updateXmas();if(state.characterImages[0]){renderPreviewBook();startAutoFlip();}}
+  if(number===5){ensurePreview();updateReveal();updateXmas();if(state.characterImages[0])renderPreviewBook();updateMeet();}
   if(number===13)renderGiftBook();
   renderSideBook();
   if([4,5,11].includes(number))void drawPages();
@@ -221,7 +221,7 @@ async function writeStory(revision=false){
   updateLive();if(!validBrief())return;
   const error=$('#step-4-error');error.textContent='';
   const basis=JSON.parse(storyBasis());
-  if(!basis.age){showStep(8);$('#step-8-error').textContent='Tap their age first.';return;}
+  if(!basis.age){showStep(9);$('#step-9-error').textContent='Tap their age first.';return;}
   if(!basis.names){showStep(1);$('#step-1-error').textContent='Type their first name to start.';$('#names').focus();return;}
   if(!basis.idea){error.textContent='Add a starting idea before generating the story.';$('#own-idea').focus();return;}
   if(revision&&!draftValid(state.storyDraft)){error.textContent='Keep a title, storyline and words on all ten pages before updating the story.';return;}
@@ -509,7 +509,7 @@ async function requestCharacter(file,name){
   for(const photo of (Array.isArray(file)?file:[file]))form.append('photo',photo,photo.name||'photo.jpg');form.append('email',$('#email').value.trim().toLowerCase());form.append('name',name);form.append('age',state.age);form.append('mood',state.mood);form.append('story',`${state.details||$('#personal-details').value.trim()} ${state.storyDraft?.spreads[0]?.text||''}`.trim().slice(0,500));
   // Links this preview to the visit only when the visitor allowed site measurement.
   const visit=window.cqMeasurement?.context();if(visit?.measurementConsent&&visit.visitId){form.append('measurementConsent','true');form.append('visitId',visit.visitId);}
-  const data=await window.cqPreviewProgress.request(form,event=>drawingProgress?.update(event));
+  const data=await window.cqPreviewProgress.request(form,event=>{drawingProgress?.update(event);makeList(event.phase);});
   state.previewId=data.previewId||null;void refreshHold();
   return data.image;
 }
@@ -551,7 +551,7 @@ function ensurePreview(){
   if(!state.characterImages[0]&&!generationBusy&&photosReady()&&$('#generation-error').hidden)void preparePreview();
 }
 function updateReveal(){
-  const ready=previewReady();
+  const ready=previewReady();queueMicrotask(updateMeet);
   $('#making-state').hidden=ready;$('#result-state').hidden=!ready;$('#choose-book').disabled=!ready;
   if(state.storyError){$('#generation-error-copy').textContent=state.storyError;$('#generation-error').hidden=false;$('#retry-generation').hidden=false;}
   if(!ready&&!generationBusy&&!state.characterImages[0]&&!photosReady()&&$('#generation-error').hidden&&state.step===5){$('#generation-error-copy').textContent='Add their photo again to see the book. Everything else is saved.';$('#generation-error').hidden=false;$('#retry-generation').hidden=true;$('#blocked-actions').hidden=false;}
@@ -573,7 +573,7 @@ async function preparePreview(){
   $('#result-story-title').textContent=idea[0];$('#live-title').textContent=idea[0];
   $('#story-copy').textContent=previewText(idea);$('#preview-image').src='assets/storybook.webp';$('#preview-image').alt=`Sample opening illustration format for ${idea[0]}`;
   $('#preview-image-second').hidden=true;$('#preview-art').classList.remove('two-people');
-  $('#generation-error').hidden=true;$('#blocked-actions').hidden=true;$('#retry-generation').hidden=false;drawingProgress=window.cqPreviewProgress.start(photoUrls[0]);updateReveal();
+  $('#generation-error').hidden=true;$('#blocked-actions').hidden=true;$('#retry-generation').hidden=false;drawingProgress=window.cqPreviewProgress.start(photoUrls[0]);makeList('start');updateReveal();
   try{
     await renderStoryArt();
     await Promise.all([$('#preview-image'),...(state.characterImages[1]?[$('#preview-image-second')]:[])].map(image=>image.decode()));
@@ -602,8 +602,7 @@ $$('[data-next]').forEach(button=>button.addEventListener('click',()=>{
     if(!state.names){$('#step-1-error').textContent='Type their first name to start.';$('#names').focus();return;}
     $('#step-1-error').textContent='';$('#names').blur();
   }
-  if(state.step===8&&!$('input[name="age"]:checked')){$('#step-8-error').textContent='Tap their age to continue.';$('.age-list input')?.focus();return;}
-  if(state.step===9&&!$('input[name="age"]:checked')){showStep(8);$('#step-8-error').textContent='Tap their age to continue.';return;}
+  if(state.step===9&&!$('input[name="age"]:checked')){$('#step-9-error').textContent='Tap their age to continue.';$('.age-list input')?.focus();$('.about-age')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
   if(state.step===9){updateLive();if(!state.names){showStep(1);$('#step-1-error').textContent='Type their first name to start.';$('#names').focus();return;}}
   if(state.step===9){state.mood=($('input[name="mood"]:checked')||{}).value||'adventure';}
   if(state.step===9){updateLive();const own=state.storyMode==='plot';const field=own?$('#own-idea'):$('#personal-details');if(!field.value.trim()){$('#step-9-error').textContent=own?'Give us a sentence about what should happen.':'Tap one thing they love, or write a line about them.';field.focus();return;}$('#step-9-error').textContent='';buildIdeas();state.storyError='';if(!storyWriting&&(!draftValid(state.storyDraft)||state.storyBasis!==storyBasis()))void writeStory(false);}
@@ -694,7 +693,7 @@ if('IntersectionObserver' in window){
 document.addEventListener('visibilitychange',observeBookPrice);
 window.addEventListener('online',observeBookPrice);
 async function loadOrderCatalog(){try{const r=await fetch('/api/orders/catalog');if(!r.ok)return;orderCatalog=await r.json();for(const product of orderCatalog.products){const radio=document.querySelector(`input[name="product"][value="${product.id}"]`);if(radio){radio.dataset.price=String(product.pricePence/100);radio.closest('label').querySelector('.current-price').textContent=`£${(product.pricePence/100).toFixed(2)}`;const was=radio.closest('label').querySelector('del');if(was&&product.regularPricePence)was.textContent=`£${(product.regularPricePence/100).toFixed(2)}`;}}if(Number.isInteger(orderCatalog.shippingPence))state.postage=orderCatalog.shippingPence/100;if(orderCatalog.offerEndsAt)offerEndsAt=Date.parse(orderCatalog.offerEndsAt);endOffer();updateProduct();tickHold();}catch{}}
-function setPayLabel(){$('#join-launch').innerHTML='<span class="cta-text">Pay securely</span> <svg class="cta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';updateCtaPrices();}
+function setPayLabel(){$('#join-launch').innerHTML='<span class="cta-text">Pay <span data-cta-price></span></span> <svg class="cta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';updateCtaPrices();}
 // The book screen shows the book price. Postage is added only on the pay screen.
 function firstOff(){return offerCode==='FIRST10'?Math.round(state.price*10)/100:0;}
 function orderTotal(){return Math.round((state.price+state.postage-firstOff())*100)/100;}
@@ -754,7 +753,7 @@ function updateProduct(){
 }
 $$('input[name="product"]').forEach(input=>input.addEventListener('change',()=>{orderRequest=null;updateProduct();observeBookPrice();recordQuote();}));
 // Book page: one button for the A4, the smaller A5 behind a quiet link, so there is one decision, not two.
-function showSizeChoice(){const a5=state.product==='a5';$('#choose-book').textContent='Next';$('#size-now').textContent=a5?'A5 is 14.8 × 21 cm.':'A4 is 21 × 29.7 cm.';$('#size-toggle').textContent=a5?'Prefer the bigger A4?':'Prefer the smaller A5?';}
+function showSizeChoice(){const a5=state.product==='a5';$('#size-now').textContent=a5?'A5 is 14.8 × 21 cm.':'A4 is 21 × 29.7 cm.';$('#size-toggle').textContent=a5?'Prefer the bigger A4?':'Prefer the smaller A5?';}
 $('#size-toggle').addEventListener('click',()=>{const next=$(`input[name="product"][value="${state.product==='a5'?'a4':'a5'}"]`);next.checked=true;next.dispatchEvent(new Event('change'));});
 $$('input[name="product"]').forEach(input=>input.addEventListener('change',showSizeChoice));showSizeChoice();
 $('#join-launch').addEventListener('click',async()=>{
@@ -815,7 +814,7 @@ for(const [name,step,next] of [['age',8,9],['mood',3,2],['story-mode',12,9]]){
     quickAdvanceTimer=setTimeout(()=>{if(state.step===step&&input.checked)document.querySelector(`.step[data-step="${step}"] [data-next="${next}"]`).click();},160);
   });
 }
-$('#names').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(state.step===1)$('.step[data-step="1"] [data-next="8"]').click();else event.target.blur();}});
+$('#names').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(state.step===1)$('.step[data-step="1"] [data-next="9"]').click();else event.target.blur();}});
 // The hardback on the first screen: their name sets on the opening page as they type.
 function paintHardback(){
  const el=$('#hb-name');if(!el)return;
@@ -824,7 +823,7 @@ function paintHardback(){
  const first=name.split(/\s+/)[0]||'';
  $('#step-8-title').textContent=first?`How old is ${first}?`:'How old are they?';
  document.querySelectorAll('.age-sample').forEach(el=>{el.textContent='“'+el.dataset.s.split('{n}').join(first||'Your hero')+'”';}); fitAgeSamples();
- $('#step-9-title').textContent=first?`What does ${first} love?`:'What do they love?';
+ $('#step-9-title').textContent=first?`Tell us about ${first}`:'Tell us about them';$('#age-label').textContent=first?`How old is ${first}?`:'How old are they?';$('#love-label').textContent=first?`What does ${first} love?`:'What do they love?';
  el.style.fontSize='';const box=el.parentElement;let size=parseFloat(getComputedStyle(el).fontSize);
  while(size>12&&(el.scrollWidth>el.clientWidth+1||el.offsetHeight>box.clientHeight*.44)){size-=1;el.style.fontSize=size+'px';}
 }
@@ -1247,8 +1246,10 @@ function paintPageArt(){
   const drawn=fresh?[0,1,2].filter(i=>state.pageArt[i]).length:0;
   const sub=$('#reveal-text');if(sub){const busy=pageJobs.size>0&&drawn<3;$('.reveal-sub').classList.toggle('busy',busy);sub.textContent=drawn===3?'Pages 1 to 3 painted. The rest after you order.':busy?(drawn?`${drawn} of 3 pages painted. Painting the next one now.`:'Painting pages 1 to 3 now. Watch them appear.'):'Swipe to turn the pages.';}$('#story-choice-intro').textContent=drawn===3?'Pages 1 to 3 are drawn. Swipe to read the whole story.':pageJobs.size?'We’re drawing the first three pages now. Swipe to read while you wait.':'Swipe to read. Tap Edit text to make it yours.';
   if(state.step===7)renderReviewPage();
+  renderPagesList();
 }
 async function drawPages(){
+  if(!pagesAsked())return;
   if(!state.previewId||!state.characterImages[0]||!draftValid(state.storyDraft))return;
   if(state.pageArtFor!==pageArtKey()){state.pageArt=[];state.pageArtFor=pageArtKey();}
   const jobs=[0,1,2].filter(i=>!state.pageArt[i]&&!pageJobs.has(i)).map(async i=>{
@@ -1279,3 +1280,50 @@ function fitAgeSamples(){
 }
 window.addEventListener('resize',fitAgeSamples);
 new MutationObserver(()=>fitAgeSamples()).observe(document.querySelector('.step[data-step="8"]'),{attributes:true,attributeFilter:['hidden','class']});
+
+
+// 30 Nov (Luke): their book comes in two clear moments. First they meet the character on its own.
+// Then, when they tap, we draw the first 3 pages and show them one under the other (no flicking).
+function pagesKey(){return 'cq-pages-asked:'+(state.previewId||'')+':'+(state.characterImages?.[0]||'').slice(-40);}
+function pagesAsked(){try{return Boolean(state.previewId)&&localStorage.getItem(pagesKey())==='1';}catch{return Boolean(state.pagesAskedNow);}}
+function firstName(){return (state.names||'').trim().split(/\s+/)[0]||'';}
+function fillNames(){const f=firstName();$$('[data-first-name]').forEach(el=>{if(!el.dataset.fallback)el.dataset.fallback=el.textContent;el.textContent=f||el.dataset.fallback;});$$('[data-first-name-s]').forEach(el=>{if(!el.dataset.fallback)el.dataset.fallback=el.textContent;el.textContent=f?f+'’s':el.dataset.fallback;});}
+function makeList(phase){
+  const order=['photo','draw','story'];const items=Object.fromEntries($$('#make-list li').map(li=>[li.dataset.k,li]));if(!items.photo)return;
+  const at=phase==='start'||phase==='upload'?0:phase==='drawing'||phase==='retry'?1:phase==='received'?2:null;
+  if(at!==null)order.forEach((k,i)=>{items[k].classList.toggle('done',i<at);items[k].classList.toggle('now',i===at);});
+  if(phase==='received'&&draftValid(state.storyDraft)&&!storyWriting){items.story.classList.add('done');items.story.classList.remove('now');}
+  $('#make-safe').hidden=!validPreviewEmail?.();fillNames();
+}
+function renderPagesList(){
+  const list=$('#pages-list');if(!list||!draftValid(state.storyDraft))return;
+  const fresh=state.pageArtFor===pageArtKey(),drawn=fresh?[0,1,2].filter(i=>state.pageArt[i]).length:0;
+  [0,1,2].forEach(i=>{
+    let li=list.children[i];if(!li){li=document.createElement('li');li.className='page-card';li.innerHTML='<figure class="page-pic"></figure><div class="page-words"><span class="page-num"></span><p></p><button type="button" class="text-link page-edit">Change the words</button></div>';li.querySelector('.page-edit').addEventListener('click',()=>{state.storyPage=i;showStep(4);});list.append(li);}
+    const src=fresh&&state.pageArt[i],fig=li.querySelector('.page-pic'),failed=pageFailed.has(`${pageArtKey()}:${i}`)&&!pageJobs.has(i);
+    if(src){let img=fig.querySelector('img');if(!img){fig.replaceChildren();img=document.createElement('img');img.alt=`Page ${i+1}, illustrated`;fig.append(img);img.addEventListener('load',()=>img.classList.add('in'),{once:true});}if(img.getAttribute('src')!==src)img.src=src;fig.dataset.state='done';}
+    else if(failed){fig.dataset.state='failed';fig.innerHTML='<span>We couldn’t paint this one just now. It’s drawn with the rest after you order.</span>';}
+    else{fig.dataset.state='painting';if(!fig.querySelector('.page-wait'))fig.innerHTML=`<span class="page-wait"><i aria-hidden="true"></i>Painting page ${i+1}</span>`;}
+    li.querySelector('.page-num').textContent=`Page ${i+1}`;li.querySelector('p').textContent=state.storyDraft.spreads[i].text;
+  });
+  const busy=pageJobs.size>0&&drawn<3,status=$('#pages-status');
+  status.textContent=drawn===3?'All 3 pages are ready. Scroll down to read them.':busy?`Painting page ${drawn+1} of 3. About a minute in all.`:drawn?`${drawn} of 3 pages ready.`:'Starting the painting now.';
+  status.classList.toggle('busy',busy);
+}
+function updateMeet(){
+  const ready=previewReady(),asked=pagesAsked();
+  $('#meet-state').hidden=!ready||asked;$('#pages-state').hidden=!ready||!asked;
+  const first=$('.first-page');if(first)first.hidden=!ready||!asked;
+  $('#choose-book').hidden=ready&&!asked;$('#email-book').hidden=ready&&!asked;
+  fillNames();
+  if(ready&&!asked){const a=state.characterImages[0],b=state.characterImages[1];if($('#meet-image').getAttribute('src')!==a)$('#meet-image').src=a;$('#meet-image').alt=`${firstName()||'Their'} as a storybook character`;$('#meet-image-second').hidden=!b;if(b&&$('#meet-image-second').getAttribute('src')!==b)$('#meet-image-second').src=b;$('#meet-art').classList.toggle('two',Boolean(b));}
+  if(ready&&asked)renderPagesList();
+}
+$('#draw-pages').addEventListener('click',()=>{
+  try{localStorage.setItem(pagesKey(),'1');}catch{state.pagesAskedNow=true;}
+  track('preview_pages_requested');window.cqMeasurement?.record?.('pages_requested');
+  updateMeet();void drawPages();renderPagesList();
+  requestAnimationFrame(()=>{$('#pages-title').focus({preventScroll:true});scrollToStepTop(5);});
+});
+$('#meet-new-photo').addEventListener('click',()=>{track('preview_new_photo');showStep(2);});
+fillNames();
