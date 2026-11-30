@@ -53474,29 +53474,26 @@ async function ensureCharTables(env2) {
   await env2.DB.prepare(SEASON_TABLE).run();
   await ensureFollowupTable(env2);
 }
-async function everEmailed(env2, email) {
-  const f = await db(env2, "SELECT first_status,second_status FROM followup_sequences WHERE email=?1", email).first();
-  if (f?.first_status || f?.second_status) return true;
-  if (await db(env2, "SELECT 1 FROM chase_steps WHERE email=?1 LIMIT 1", email).first()) return true;
-  if (await db(env2, "SELECT 1 FROM season_sends WHERE email=?1 LIMIT 1", email).first()) return true;
-  if (await db(env2, "SELECT 1 FROM character_sends WHERE email=?1", email).first()) return true;
-  const v2 = await db(env2, "SELECT stall_status,nudge_status FROM followup_v2 WHERE email=?1", email).first();
-  if (v2?.stall_status || v2?.nudge_status) return true;
-  return (await wholeBookEmails(env2, email)).length > 0;
-}
 async function characterCandidates(env2, days = 14) {
   await ensureCharTables(env2);
   const since = new Date(Date.now() - days * 864e5).toISOString();
-  const rows = (await db(env2, "SELECT lower(email) AS email,MAX(created_at) AS at FROM preview_receipts WHERE status='succeeded' AND email IS NOT NULL AND created_at>?1 GROUP BY lower(email) ORDER BY at DESC", since).all()).results || [];
+  const rows = (await db(env2, `SELECT f.email,f.episode_id,MAX(p.created_at) AS at,EXISTS (SELECT 1 FROM chase_links l WHERE l.email=f.email) AS saved
+    FROM preview_receipts p JOIN followup_sequences f ON f.email=lower(p.email)
+    WHERE p.status='succeeded' AND p.created_at>?1 AND f.consent_at IS NOT NULL AND f.first_status IS NULL AND f.second_status IS NULL
+    AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM customer_orders o WHERE lower(o.email)=f.email AND (o.payment_status='paid' OR json_extract(o.state,'$.emails.rescue.sent') OR json_extract(o.state,'$.emails.preview.sent')))
+    AND NOT EXISTS (SELECT 1 FROM chase_steps c WHERE c.email=f.email)
+    AND NOT EXISTS (SELECT 1 FROM season_sends s WHERE s.email=f.email)
+    AND NOT EXISTS (SELECT 1 FROM character_sends x WHERE x.email=f.email)
+    AND NOT EXISTS (SELECT 1 FROM followup_v2 v WHERE v.email=f.email AND (v.stall_status IS NOT NULL OR v.nudge_status IS NOT NULL))
+    GROUP BY f.email ORDER BY at DESC LIMIT 80`, since).all()).results || [];
+  await env2.DB.prepare(DETAILS).run();
   const out = [];
   for (const r of rows) {
     if (V2_SKIP.test(r.email)) continue;
-    const ok = await v2Allowed(env2, r.email);
-    if (!ok) continue;
-    if (!await hasCharacter(env2, r.email)) continue;
-    if (await everEmailed(env2, r.email)) continue;
-    const d = await detailsFor(env2, r.email);
-    out.push({ email: r.email, names: d?.names || "", title: d?.title || "", at: r.at, episode: ok.episode_id, savedBook: !!await openChaseLink(env2, r.email) });
+    if (!await env2.BOOK_ASSETS.head("followup/" + await sha(r.email)).catch(() => null)) continue;
+    const d = await db(env2, "SELECT names,title FROM followup_details WHERE email=?1", r.email).first();
+    out.push({ email: r.email, names: d?.names || "", title: d?.title || "", at: r.at, episode: r.episode_id, savedBook: !!r.saved });
   }
   return out;
 }
