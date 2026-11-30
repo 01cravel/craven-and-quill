@@ -53525,8 +53525,8 @@ async function sendCharacterEmails(env2, { to, owner, only = null, days = 14, or
   const list = (await characterCandidates(env2, days)).filter((c) => !only || only.includes(c.email));
   const out = { candidates: list.length, accepted: 0, unknown: 0, skipped: 0, sent: [] };
   const build = async (c) => {
-    const order = !c.savedBook && orderLink ? await orderLink(c.email) : null;
-    return characterMessage({ names: c.names, title: c.title, image: `https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`, link: order || await savedBookLink(env2, c.email, "character"), unsub: unsubFor(c.episode), discount: !order });
+    const found = !c.savedBook && orderLink ? await orderLink(c.email) : null, order = found?.link || null;
+    return characterMessage({ names: c.names, title: found?.title || c.title, image: `https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`, link: order || await savedBookLink(env2, c.email, "character"), unsub: unsubFor(c.episode), discount: !order });
   };
   if (to === "owner") {
     if (!list.length) return out;
@@ -54579,7 +54579,7 @@ You can stop offer emails here: ${unsubscribe}`;
         const row = await q(env2, "SELECT id,state FROM customer_orders WHERE lower(email)=?1 AND payment_status='unpaid' ORDER BY created_at DESC LIMIT 1", email).first();
         if (!row) return null;
         const d = JSON.parse(row.state);
-        return `https://cravenandquill.com/order.html?id=${row.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=character#key=${await privateKey(env2, d.privateKey, true)}`;
+        return { title: d.story?.title || "", link: `https://cravenandquill.com/order.html?id=${row.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=character#key=${await privateKey(env2, d.privateKey, true)}` };
       }, only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, days: Math.min(30, Number(b2.days) || 14) });
       requireThat(!r.error, r.error || "", 503);
       return reply(r);
