@@ -53497,7 +53497,7 @@ async function characterCandidates(env2, days = 14) {
   }
   return out;
 }
-function characterMessage({ names = "", title: title2 = "", image, link, unsub, today = Date.now() }) {
+function characterMessage({ names = "", title: title2 = "", image, link, unsub, today = Date.now(), discount = true }) {
   const name5 = String(names).trim().split(/\s+/)[0].slice(0, 40), t2 = String(title2).trim().slice(0, 120), e = escapeHtml;
   const N = name5 || "them", Np = name5 ? poss(name5) : "their", book = t2 ? `\u201C${t2}\u201D` : `${Np} book`;
   const xmas = today < XMAS_LAST_ORDER;
@@ -53507,7 +53507,7 @@ function characterMessage({ names = "", title: title2 = "", image, link, unsub, 
     `The story is written. ${e(book)} is waiting, and ${e(N)} is standing on page one, ready for someone to turn it.`,
     `Faces don\u2019t stay the same for long. A book keeps this one exactly as it is today, on every page, for as long as it sits on the shelf.`
   ];
-  const after = [xmas ? "Order by 14 December and it arrives in time for Christmas." : "", `Your 10% first-order discount is already on. You see and approve every page before we print.`, "If you\u2019d like anything changed, just reply and I\u2019ll do it."].filter(Boolean);
+  const after = [xmas ? "Order by 14 December and it arrives in time for Christmas." : "", discount ? "Your 10% first-order discount is already on. You see and approve every page before we print." : "You see and approve every page before we print.", "If you\u2019d like anything changed, just reply and I\u2019ll do it."].filter(Boolean);
   const p = (x) => `<p style="margin:0 0 16px">${x}</p>`;
   const html2 = `<!doctype html><html><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
 <p style="margin:0 0 16px">Hi,</p>${p(lines[0])}
@@ -53524,7 +53524,10 @@ async function sendCharacterEmails(env2, { to, owner, only = null, days = 14, or
   if (!env2.RESEND_API_KEY || !env2.ORDER_EMAIL_FROM) return { error: "Email is not configured." };
   const list = (await characterCandidates(env2, days)).filter((c) => !only || only.includes(c.email));
   const out = { candidates: list.length, accepted: 0, unknown: 0, skipped: 0, sent: [] };
-  const build = async (c) => characterMessage({ names: c.names, title: c.title, image: `https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`, link: c.savedBook || !orderLink ? await savedBookLink(env2, c.email, "character") : await orderLink(c.email) || await savedBookLink(env2, c.email, "character"), unsub: unsubFor(c.episode) });
+  const build = async (c) => {
+    const order = !c.savedBook && orderLink ? await orderLink(c.email) : null;
+    return characterMessage({ names: c.names, title: c.title, image: `https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`, link: order || await savedBookLink(env2, c.email, "character"), unsub: unsubFor(c.episode), discount: !order });
+  };
   if (to === "owner") {
     if (!list.length) return out;
     const c = list[0], mail = await build(c);
