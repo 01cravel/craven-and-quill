@@ -685,7 +685,13 @@ test('price-drop email: only re-priced saved books of consenting shoppers under 
   assert.equal((await request(env,'/'+A+'/correct-email',{revision:before.revision,confirm:true,email:'not an email'},{admin:true})).status,400);
   const fixed=await request(env,'/'+A+'/correct-email',{revision:before.revision,confirm:true,email:' Gran@Family.com '},{admin:true});assert.equal(fixed.status,200);
   assert.equal(env.DB.sqlite.prepare('SELECT email FROM customer_orders WHERE id=?').get(A).email,'gran@family.com');assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM followup_sequences WHERE email='gran@family.com'").get().n,1);
-  list=await (await call(null)).json();assert.ok(list.candidates.some(c=>c.email==='gran@family.com'),'the corrected address can be sent the email');}});
+  list=await (await call(null)).json();assert.ok(list.candidates.some(c=>c.email==='gran@family.com'),'the corrected address can be sent the email');}
+  // The mail service refuses a different email under a key it has seen, so the corrected address has its own key; a refused send can be tried again by name.
+  env.DB.sqlite.prepare("INSERT INTO price_drop_sends (email,order_id,status) VALUES ('gran@family.com',?,'unknown')").run(A);
+  r=await (await call({confirm:true,to:'customers',only:['gran@family.com']})).json();assert.equal(r.candidates,0);
+  assert.equal((await call({confirm:true,to:'customers',retryRefused:true})).status,400);
+  const keys=[];const old=env.fetch;env.fetch=async(url,opts)=>{keys.push(opts.headers['Idempotency-Key']);return old(url,opts);};
+  r=await (await call({confirm:true,to:'customers',only:['gran@family.com'],retryRefused:true})).json();assert.equal(r.accepted,1);assert.match(keys[0],/gran@family\.com$/);});
 
 // 1 Dec 2026 (Luke): the saved-book page became three phone screens: the book, A4 or A5, delivery and pay.
 test('saved-book page: checkout keeps the delivery address and the size before any payment page opens',async()=>{

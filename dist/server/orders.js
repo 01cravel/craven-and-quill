@@ -53639,7 +53639,7 @@ async function sendPriceDropEmails(env2, { to, owner, only = null, limit = 10, b
     let r = { accepted: false, providerId: null };
     try {
       const m = await make(c);
-      r = await v2Send(env2, { email: c.email, token: c.episode, mail: m.mail, key: `drop-${c.episode}`, attachments: m.attachments });
+      r = await v2Send(env2, { email: c.email, token: c.episode, mail: m.mail, key: `drop-${c.episode}-${c.email}`, attachments: m.attachments });
     } catch {
       console.error("Price-drop email failed to build");
     }
@@ -54744,6 +54744,10 @@ You can stop offer emails here: ${unsubscribe}`;
         }
         return { link: `https://cravenandquill.com/order.html?id=${o2.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=price_drop${b2.to === "owner" ? "&test=1" : ""}#key=${await privateKey(env2, d.privateKey, true)}`, attachments: pics, hasCharacter: pics.length > 0 };
       };
+      if (b2.retryRefused === true && b2.to === "customers") {
+        requireThat(Array.isArray(b2.only) && b2.only.length === 1, "Name the one person to try again.");
+        await env2.DB.prepare("DELETE FROM price_drop_sends WHERE email=?1 AND status='unknown'").bind(String(b2.only[0]).toLowerCase()).run();
+      }
       const r = await sendPriceDropEmails(env2, { to: b2.to, owner: "cravenluke@gmail.com", only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, limit: Number(b2.limit) || 10, build });
       requireThat(!r.error, r.error || "", 503);
       for (const x of r.sent || []) await audit(env2, x.orderId, "price_drop_email", "cravenluke@gmail.com", { sent: x.accepted });

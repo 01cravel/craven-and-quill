@@ -842,7 +842,7 @@ export async function sendPriceDropEmails(env,{to,owner,only=null,limit=10,build
   if(to!=='customers')return {error:'Choose who receives this email.'};
   for(const c of list.slice(0,Math.max(1,Math.min(15,limit)))){
     const claimed=await db(env,"INSERT INTO price_drop_sends (email,order_id,status) VALUES (?1,?2,'sending') ON CONFLICT(email) DO NOTHING RETURNING email",c.email,c.orderId).first();if(!claimed){out.skipped++;continue;}
-    let r={accepted:false,providerId:null};try{const m=await make(c);r=await v2Send(env,{email:c.email,token:c.episode,mail:m.mail,key:`drop-${c.episode}`,attachments:m.attachments});}catch{console.error('Price-drop email failed to build');}
+    let r={accepted:false,providerId:null};try{const m=await make(c);r=await v2Send(env,{email:c.email,token:c.episode,mail:m.mail,key:`drop-${c.episode}-${c.email}`,attachments:m.attachments});/* the address is in the key: the mail service refuses a different email under a key it has seen, which blocked a corrected address (1 Dec 2026) */}catch{console.error('Price-drop email failed to build');}
     await db(env,'UPDATE price_drop_sends SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4',r.accepted?'accepted':'unknown',now(),r.providerId,c.email).run();
     out[r.accepted?'accepted':'unknown']++;out.sent.push({email:c.email,orderId:c.orderId,accepted:r.accepted});await new Promise(x=>setTimeout(x,600));
   }
