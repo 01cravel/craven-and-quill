@@ -776,7 +776,10 @@ export async function sendCharacterEmails(env,{to,owner,only=null,days=14,orderL
 // unsubscribed, never bought, not a test address.
 const DROP_TABLE='CREATE TABLE IF NOT EXISTS price_drop_sends (email TEXT PRIMARY KEY, order_id TEXT, status TEXT NOT NULL, sent_at TEXT, provider_id TEXT)';
 const pounds=p=>'£'+(p%100===0?String(p/100):(p/100).toFixed(2));
-export function priceDropMessage({names='',title='',was,now:price,link,unsub,today=Date.now(),hasCharacter=false,hasCover=false}){
+// 1 Dec 2026 (Luke, reading it on his phone): two pictures made it slow to load and the button did nothing for him.
+// It now carries one small picture (the character), and the book opens three ways: the picture, the button and a
+// plain link under the button.
+export function priceDropMessage({names='',title='',was,now:price,link,unsub,today=Date.now(),hasCharacter=false}){
   const name=String(names).trim().split(/\s+/)[0].slice(0,40),t=String(title).trim().slice(0,120),e=escapeHtml;
   const Np=name?poss(name):'your',off=pounds(was-price),xmas=today<XMAS_LAST_ORDER,button=name?`See ${Np} book`:'See your book';
   const subject=`${off} off ${Np} book${xmas?', in time for Christmas':''}`;
@@ -787,10 +790,10 @@ export function priceDropMessage({names='',title='',was,now:price,link,unsub,tod
   const p=x=>`<p style="margin:0 0 16px">${x}</p>`;
   const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(subject)}</title></head><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
 <p style="margin:0 0 16px">Hi,</p>${p(first)}
-${hasCharacter?`<p style="margin:0 0 20px"><img src="cid:character" width="300" alt="${e(name?name+', drawn as a storybook character':'Your storybook character')}" style="display:block;width:100%;max-width:300px;height:auto;border:0;border-radius:8px"></p>`:''}
+${hasCharacter?`<p style="margin:0 0 20px"><a href="${e(link)}"><img src="cid:character" width="240" alt="${e(name?name+', drawn as a storybook character':'Your storybook character')}" style="display:block;width:100%;max-width:240px;height:auto;border:0;border-radius:8px"></a></p>`:''}
 ${lines.map(p).join('')}
-${hasCover?`<p style="margin:0 0 8px"><a href="${e(link)}"><img src="cid:cover" width="220" alt="${e(t?`The cover of “${t}”`:'The book cover')}" style="display:block;width:100%;max-width:220px;height:auto;border:0;border-radius:4px 10px 10px 4px"></a></p>`:''}
-<p style="margin:20px 0 24px"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(button)}</a></p>
+<p style="margin:20px 0 10px"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(button)}</a></p>
+<p style="margin:0 0 24px;font:14px/1.5 ${SANS};color:#5b6b65">If the button doesn’t open, <a href="${e(link)}" style="color:#17332c">tap here to see the book</a>.</p>
 ${after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
 <p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You saved this book with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
   const strip=x=>x.replace(/<[^>]+>/g,'').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
@@ -828,11 +831,11 @@ export async function sendPriceDropEmails(env,{to,owner,only=null,limit=10,build
   if(!env.RESEND_API_KEY||!env.ORDER_EMAIL_FROM)return {error:'Email is not configured.'};
   const list=(await priceDropCandidates(env)).filter(c=>!only||only.includes(c.email));
   const out={candidates:list.length,accepted:0,unknown:0,skipped:0,sent:[]};
-  const make=async c=>{const b=await build(c);return {mail:priceDropMessage({names:c.names,title:c.title,was:c.was,now:c.now,link:b.link,unsub:unsubFor(c.episode),hasCharacter:b.hasCharacter,hasCover:b.hasCover}),attachments:b.attachments};};
+  const make=async c=>{const b=await build(c);return {mail:priceDropMessage({names:c.names,title:c.title,was:c.was,now:c.now,link:b.link,unsub:unsubFor(c.episode),hasCharacter:b.hasCharacter}),attachments:b.attachments};};
   if(to==='owner'){
     if(!list.length)return out;const c=list[0],m=await make(c);
     const r=await v2Send(env,{email:owner,token:c.episode,mail:{...m.mail,subject:'[Test] '+m.mail.subject},key:`drop-test-${c.episode}-${Date.now()}`,attachments:m.attachments});
-    return {...out,test:{for:c.email,names:c.names,accepted:r.accepted,pictures:m.attachments.map(a=>a.content_id)}};
+    return {...out,test:{for:c.email,names:c.names,accepted:r.accepted,pictures:m.attachments.map(a=>a.content_id),pictureKb:Math.round(m.attachments.reduce((n,a)=>n+a.content.length*.75,0)/1024)}};
   }
   if(to!=='customers')return {error:'Choose who receives this email.'};
   for(const c of list.slice(0,Math.max(1,Math.min(15,limit)))){

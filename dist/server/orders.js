@@ -53561,7 +53561,7 @@ async function sendCharacterEmails(env2, { to, owner, only = null, days = 14, or
 }
 var DROP_TABLE = "CREATE TABLE IF NOT EXISTS price_drop_sends (email TEXT PRIMARY KEY, order_id TEXT, status TEXT NOT NULL, sent_at TEXT, provider_id TEXT)";
 var pounds = (p) => "\xA3" + (p % 100 === 0 ? String(p / 100) : (p / 100).toFixed(2));
-function priceDropMessage({ names = "", title: title2 = "", was, now: price, link, unsub, today = Date.now(), hasCharacter: hasCharacter2 = false, hasCover = false }) {
+function priceDropMessage({ names = "", title: title2 = "", was, now: price, link, unsub, today = Date.now(), hasCharacter: hasCharacter2 = false }) {
   const name5 = String(names).trim().split(/\s+/)[0].slice(0, 40), t2 = String(title2).trim().slice(0, 120), e = escapeHtml;
   const Np = name5 ? poss(name5) : "your", off3 = pounds(was - price), xmas = today < XMAS_LAST_ORDER, button = name5 ? `See ${Np} book` : "See your book";
   const subject = `${off3} off ${Np} book${xmas ? ", in time for Christmas" : ""}`;
@@ -53574,10 +53574,10 @@ function priceDropMessage({ names = "", title: title2 = "", was, now: price, lin
   const p = (x) => `<p style="margin:0 0 16px">${x}</p>`;
   const html2 = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(subject)}</title></head><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
 <p style="margin:0 0 16px">Hi,</p>${p(first)}
-${hasCharacter2 ? `<p style="margin:0 0 20px"><img src="cid:character" width="300" alt="${e(name5 ? name5 + ", drawn as a storybook character" : "Your storybook character")}" style="display:block;width:100%;max-width:300px;height:auto;border:0;border-radius:8px"></p>` : ""}
+${hasCharacter2 ? `<p style="margin:0 0 20px"><a href="${e(link)}"><img src="cid:character" width="240" alt="${e(name5 ? name5 + ", drawn as a storybook character" : "Your storybook character")}" style="display:block;width:100%;max-width:240px;height:auto;border:0;border-radius:8px"></a></p>` : ""}
 ${lines.map(p).join("")}
-${hasCover ? `<p style="margin:0 0 8px"><a href="${e(link)}"><img src="cid:cover" width="220" alt="${e(t2 ? `The cover of \u201C${t2}\u201D` : "The book cover")}" style="display:block;width:100%;max-width:220px;height:auto;border:0;border-radius:4px 10px 10px 4px"></a></p>` : ""}
-<p style="margin:20px 0 24px"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(button)}</a></p>
+<p style="margin:20px 0 10px"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(button)}</a></p>
+<p style="margin:0 0 24px;font:14px/1.5 ${SANS};color:#5b6b65">If the button doesn\u2019t open, <a href="${e(link)}" style="color:#17332c">tap here to see the book</a>.</p>
 ${after.map(p).join("")}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
 <p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You saved this book with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
   const strip = (x) => x.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -53621,13 +53621,13 @@ async function sendPriceDropEmails(env2, { to, owner, only = null, limit = 10, b
   const out = { candidates: list.length, accepted: 0, unknown: 0, skipped: 0, sent: [] };
   const make = async (c) => {
     const b = await build(c);
-    return { mail: priceDropMessage({ names: c.names, title: c.title, was: c.was, now: c.now, link: b.link, unsub: unsubFor(c.episode), hasCharacter: b.hasCharacter, hasCover: b.hasCover }), attachments: b.attachments };
+    return { mail: priceDropMessage({ names: c.names, title: c.title, was: c.was, now: c.now, link: b.link, unsub: unsubFor(c.episode), hasCharacter: b.hasCharacter }), attachments: b.attachments };
   };
   if (to === "owner") {
     if (!list.length) return out;
     const c = list[0], m = await make(c);
     const r = await v2Send(env2, { email: owner, token: c.episode, mail: { ...m.mail, subject: "[Test] " + m.mail.subject }, key: `drop-test-${c.episode}-${Date.now()}`, attachments: m.attachments });
-    return { ...out, test: { for: c.email, names: c.names, accepted: r.accepted, pictures: m.attachments.map((a) => a.content_id) } };
+    return { ...out, test: { for: c.email, names: c.names, accepted: r.accepted, pictures: m.attachments.map((a) => a.content_id), pictureKb: Math.round(m.attachments.reduce((n, a) => n + a.content.length * 0.75, 0) / 1024) } };
   }
   if (to !== "customers") return { error: "Choose who receives this email." };
   for (const c of list.slice(0, Math.max(1, Math.min(15, limit)))) {
@@ -53797,6 +53797,7 @@ function wishes(w) {
   w = w && typeof w === "object" ? w : {};
   return { details: safeText(w.details, 1500), ownIdea: safeText(w.ownIdea, 1500), mood: safeText(w.mood, 40), storyMode: safeText(w.storyMode, 20), idea: safeText(w.idea, 200) };
 }
+var SMALL_CHARACTER = (id) => `orders/${id}/web-character`;
 var shownBook = (o) => o.data.proof || o.payment_status === "unpaid" && o.data.preview || null;
 var giftOff = (d, size) => !d.discount?.ownerGift ? 0 : d.discount.percent ? Math.round(orderTotal(size, !!d.fullPrice) * d.discount.percent / 100) : d.discount.amountPence;
 var discountView = (d) => d.discount?.ownerGift ? { ...d.discount, offBySize: Object.fromEntries(Object.keys(PRODUCTS).map((k) => [k, giftOff(d, k)])) } : d.discount || null;
@@ -54715,27 +54716,33 @@ You can stop offer emails here: ${unsubscribe}`;
     }
     if (path === "/api/orders/admin/price-drop-emails") {
       requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
-      if (req.method === "GET") return reply({ candidates: (await priceDropCandidates(env2)).map((c) => ({ email: c.email, names: c.names, title: c.title, was: c.was, now: c.now })) });
+      if (req.method === "GET") {
+        const list = await priceDropCandidates(env2), out = [];
+        for (const c of list) out.push({ email: c.email, names: c.names, title: c.title, was: c.was, now: c.now, orderId: c.orderId, smallPicture: !!await env2.BOOK_ASSETS.head(SMALL_CHARACTER(c.orderId)) });
+        return reply({ candidates: out });
+      }
       requireThat(req.method === "POST" && req.headers.get("origin") === url.origin, "Reload this page before sending.", 403);
       const b2 = await req.json().catch(() => ({}));
       requireThat(b2.confirm === true && ["owner", "customers"].includes(b2.to), "Choose who receives this email.");
       const build = async (c) => {
         const o2 = await get(env2, c.orderId), d = o2.data, pics = [];
         const ext = (t2) => t2 === "image/png" ? "png" : t2 === "image/webp" ? "webp" : "jpg";
-        const add = async (key2, name5) => {
-          if (!key2) return;
-          try {
-            const a = await assetRead(env2, o2, key2);
-            let bin = "";
-            const u = new Uint8Array(a.bytes);
-            for (let i4 = 0; i4 < u.length; i4 += 32768) bin += String.fromCharCode(...u.subarray(i4, i4 + 32768));
-            pics.push({ filename: name5 + "." + ext(a.type), content: btoa(bin), content_id: name5 });
-          } catch {
-          }
+        const b642 = (buf) => {
+          let bin = "";
+          const u = new Uint8Array(buf);
+          for (let i4 = 0; i4 < u.length; i4 += 32768) bin += String.fromCharCode(...u.subarray(i4, i4 + 32768));
+          return btoa(bin);
         };
-        await add(d.characters?.[0], "character");
-        await add(d.peekWeb?.cover || d.art?.cover, "cover");
-        return { link: `https://cravenandquill.com/order.html?id=${o2.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=price_drop${b2.to === "owner" ? "&test=1" : ""}#key=${await privateKey(env2, d.privateKey, true)}`, attachments: pics, hasCharacter: pics.some((x) => x.content_id === "character"), hasCover: pics.some((x) => x.content_id === "cover") };
+        try {
+          const small = await env2.BOOK_ASSETS.get(SMALL_CHARACTER(o2.id));
+          if (small) pics.push({ filename: "character.jpg", content: b642(await small.arrayBuffer()), content_id: "character" });
+          else if (d.characters?.[0]) {
+            const a = await assetRead(env2, o2, d.characters[0]);
+            pics.push({ filename: "character." + ext(a.type), content: b642(a.bytes), content_id: "character" });
+          }
+        } catch {
+        }
+        return { link: `https://cravenandquill.com/order.html?id=${o2.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=price_drop${b2.to === "owner" ? "&test=1" : ""}#key=${await privateKey(env2, d.privateKey, true)}`, attachments: pics, hasCharacter: pics.length > 0 };
       };
       const r = await sendPriceDropEmails(env2, { to: b2.to, owner: "cravenluke@gmail.com", only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, limit: Number(b2.limit) || 10, build });
       requireThat(!r.error, r.error || "", 503);
@@ -54888,7 +54895,7 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
     if (action === "return-link" && req.method === "POST") {
       return reply({ url: `${url.origin}/order.html?id=${id}#key=${await privateKey(env2, o.data.privateKey, true)}` });
     }
-    const b = await input(req, (action === "peek-web" || action === "proof-web") && isAdmin ? 12e5 : 65536);
+    const b = await input(req, (action === "peek-web" || action === "proof-web" || action === "character-web") && isAdmin ? 12e5 : 65536);
     requireThat(b.revision === o.revision, "This order changed. Reload before continuing.", 409);
     if (action === "apply-offer") {
       requireThat(o.payment_status === "unpaid" && o.status === "saved" && !o.session_id, "This checkout needs owner review before its price can change.", 409);
@@ -55049,6 +55056,15 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       }
       requireThat(ok, "The email service did not accept this email (HTTP " + r.status + ").", 502);
       return reply({ ...publicOrder(o, true), emailSent: { to: b.to, subject } });
+    }
+    if (action === "character-web") {
+      const m2 = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.image || ""));
+      requireThat(m2 && m2[1].length < 28e4, "Send a JPEG under 200 KB.");
+      const bytes = Uint8Array.from(atob(m2[1]), (c) => c.charCodeAt(0));
+      requireThat(bytes[0] === 255 && bytes[1] === 216, "Send a JPEG.");
+      requireThat(o.data.characters?.[0], "This book has no character picture.", 409);
+      await env2.BOOK_ASSETS.put(SMALL_CHARACTER(id), bytes, { httpMetadata: { contentType: "image/jpeg" } });
+      return reply({ ok: true, kb: Math.round(bytes.length / 1024) });
     }
     if (action === "proof-web") {
       const shown = shownBook(o);

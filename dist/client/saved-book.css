@@ -32,37 +32,58 @@ body.is-buying footer,body.is-opening footer{margin:0;padding:22px 16px 28px;tex
 .sb-reader{flex:1 1 0;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;cursor:pointer}
 .sb-reader::-webkit-scrollbar{display:none}
 .sb-reader:focus-visible{outline-offset:-3px}
-.sb-slide{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px 16px 2px}
+.sb-slide{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 8px 2px}
 .sb-art{flex:1 1 0;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;container-type:size}
-/* Each picture keeps the page's real shape and is as large as the space allows, never cropped. */
-.sb-pic{position:relative;flex:none;width:min(100%,calc((var(--sbvh,100vh) - 330px)*.7072));aspect-ratio:1000/1414;border-radius:4px;overflow:hidden;background:var(--blank);box-shadow:0 1px 2px rgba(23,51,44,.16),0 16px 30px -14px rgba(23,51,44,.42)}
-/* Older phones cannot measure the space left for the picture, so a page with words under it is given room by rule. */
-.sb-slide.has-words .sb-pic{width:min(100%,calc((var(--sbvh,100vh) - 420px)*.7072))}
-@supports (width:1cqh){.sb-pic,.sb-slide.has-words .sb-pic{width:min(100cqw,calc(100cqh*.7072))}}
+
+/* The book itself (1 Dec 2026, Luke: it must look like a book). The covers show as the closed hardback and the story
+   pages as the open book: dark boards behind, the picture page on the left, the words page on the right and the fold
+   between them. The pictures inside are the real pages. Nothing is tilted. */
+.sb-pic{position:relative;overflow:hidden;background:var(--blank)}
 .sb-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s ease}
 .sb-pic img.in{opacity:1}
 .sb-pic.is-waiting{animation:sb-wait 1.4s ease-in-out infinite alternate}
+/* Closed hardback: the cover, the hinge down its spine side, and the block of pages showing at the edge and foot. */
+.sb-closed{flex:none;width:min(calc(100% - 12px),calc((var(--sbvh,100vh) - 330px)*.7072));aspect-ratio:1000/1414;margin:0 8px 10px 0;border-radius:3px 9px 9px 3px;box-shadow:0 0 0 1px rgba(11,42,34,.3),5px 6px 0 -2px #efe9da,6px 7px 0 -2px #cfc6ae,0 24px 36px -18px rgba(23,51,44,.55)}
+@supports (width:1cqh){.sb-closed{width:min(calc(100cqw - 12px),calc((100cqh - 14px)*.7072))}}
+.sb-closed::before{content:"";position:absolute;z-index:1;inset:0 auto 0 0;width:6.5%;background:linear-gradient(to right,rgba(0,0,0,.3),rgba(255,255,255,.16) 45%,rgba(0,0,0,.1));pointer-events:none}
+.sb-closed.is-back{margin:0 0 10px 8px;border-radius:9px 3px 3px 9px;box-shadow:0 0 0 1px rgba(11,42,34,.3),-5px 6px 0 -2px #efe9da,-6px 7px 0 -2px #cfc6ae,0 24px 36px -18px rgba(23,51,44,.55)}
+.sb-closed.is-back::before{inset:0 0 0 auto;background:linear-gradient(to left,rgba(0,0,0,.3),rgba(255,255,255,.16) 45%,rgba(0,0,0,.1))}
 /* A cover picture with no printed title gets the title set over its foot. */
-.sb-band{position:absolute;left:0;right:0;bottom:0;padding:26% 8% 8%;text-align:center;color:#fff;background:linear-gradient(to bottom,rgba(23,51,44,0),rgba(23,51,44,.86) 58%)}
+.sb-band{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:26% 8% 8%;text-align:center;color:#fff;background:linear-gradient(to bottom,rgba(23,51,44,0),rgba(23,51,44,.86) 58%)}
 .sb-band small{display:block;font:.8rem/1.4 Georgia,serif;color:#fff;opacity:.92;margin-bottom:5px}
 .sb-band strong{display:block;font:400 clamp(1.25rem,6vw,1.75rem)/1.15 Story,Georgia,serif}
-/* A page with no picture yet: the words sit on the page itself. */
-.sb-pic.is-blank{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:9%;text-align:center;background:#fffdf6;box-shadow:0 1px 2px rgba(23,51,44,.16),0 16px 30px -14px rgba(23,51,44,.3)}
-.sb-pic.is-blank strong{font:400 clamp(1.3rem,6vw,1.8rem)/1.15 Story,Georgia,serif}
-.sb-pic.is-blank small{font:.85rem/1.4 Georgia,serif;color:var(--muted)}
-.sb-pic.is-blank p{margin:0;font:clamp(.95rem,4.2vw,1.15rem)/1.5 Story,Georgia,serif;overflow-y:auto}
-.sb-words{flex:0 1 auto;max-height:42%;overflow-y:auto;width:100%;max-width:34rem;margin:0;text-align:center;text-wrap:pretty;font:1.125rem/1.5 Story,Georgia,serif;color:var(--ink)}
+/* A book with no pictures yet: the cover carries its title, the picture pages say they are still to be drawn. */
+.sb-closed.is-blank{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:10% 10% 10% 14%;text-align:center;background:#fffdf6}
+.sb-closed.is-blank strong{font:400 clamp(1.3rem,6vw,1.8rem)/1.15 Story,Georgia,serif}
+.sb-closed.is-blank small{font:.85rem/1.4 Georgia,serif;color:var(--muted)}
+.sb-left.is-blank{display:flex;align-items:center;justify-content:center;padding:12%;text-align:center;background:#f3eedf}
+.sb-left.is-blank small{font:.8rem/1.4 Georgia,serif;color:var(--muted)}
+/* Open book: two facing pages inside the boards. */
+.sb-open{flex:none;display:grid;grid-template-columns:1fr 1fr;width:min(100%,calc((var(--sbvh,100vh) - 330px)*1.4144));aspect-ratio:2000/1414;padding:1.5%;border-radius:9px;background:#17332c;box-shadow:0 1px 2px rgba(23,51,44,.2),0 24px 36px -18px rgba(23,51,44,.55)}
+@supports (width:1cqh){.sb-open{width:min(100cqw,calc((100cqh - 12px)*1.4144))}}
+.sb-leaf{position:relative;min-width:0;min-height:0}
+.sb-left{border-radius:3px 0 0 3px}
+.sb-left::after{content:"";position:absolute;z-index:1;inset:0 0 0 auto;width:14%;background:linear-gradient(to right,rgba(0,0,0,0),rgba(0,0,0,.22));pointer-events:none}
+.sb-right{display:flex;align-items:center;overflow:hidden;border-radius:0 3px 3px 0;background:#fffdf6}
+.sb-right::before{content:"";position:absolute;inset:0 auto 0 0;width:14%;background:linear-gradient(to left,rgba(0,0,0,0),rgba(0,0,0,.12));pointer-events:none}
+/* The words are set on the right-hand page. order.js sizes them to the page (and smaller only if they would not fit). */
+.sb-words{position:relative;width:100%;max-height:100%;margin:0;overflow-y:auto;padding:10% 9% 14% 12%;font:15px/1.48 Story,Georgia,serif;color:var(--ink)}
+.sb-folio{position:absolute;left:0;right:0;bottom:4.5%;text-align:center;font:9px/1 Georgia,serif;color:#9a927d}
+/* On a small phone the page words can get too small to read comfortably; then the same words are also shown under the book. */
+.sb-caption,.sb-after{flex:none;width:100%;max-width:34rem;margin:0;padding:0 8px;text-align:center;font:1.0625rem/1.45 Story,Georgia,serif;color:var(--ink)}
+.sb-caption{max-height:48%;overflow-y:auto;font-size:1rem;line-height:1.42}
+.sb-after{font-size:1rem;color:var(--muted)}
 .sb-turn{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 12px 6px}
 .sb .sb-arrow{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1.5px solid var(--line);border-radius:50%;background:#fff;color:var(--ink);cursor:pointer}
 .sb .sb-arrow:disabled{opacity:.35;cursor:default}
 .sb-arrow svg,.sb-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .sb-where{margin:0;min-width:0;font-size:.9rem;line-height:1.3;color:var(--muted);text-align:center}
 .sb-bar{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
-/* The price sits beside the button, so the book keeps the height: the total, the old price struck through, and what it includes. */
-.sb-price{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:baseline;column-gap:7px;margin:0;font-size:.8rem;line-height:1.25;color:var(--muted)}
-.sb-price b{order:1;font:400 1.45rem/1.1 Story,Georgia,serif;color:var(--ink)}
-.sb-price s{order:2;color:var(--muted);font-size:.86rem}
-.sb-price span{order:3;grid-column:1/-1}
+/* The price sits beside the button, so the book keeps the height: the total with the old price struck through, then what it includes. */
+.sb-price{margin:0;font-size:.8rem;line-height:1.25;color:var(--muted);white-space:nowrap}
+.sb-price b{font:400 1.45rem/1.1 Story,Georgia,serif;color:var(--ink)}
+.sb-price s{margin-left:7px;font-size:.86rem;color:var(--muted)}
+.sb-price span{display:block}
 .sb-price:empty{display:none}
 .sb .sb-cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;padding:0 26px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:600 1.05rem/1.2 Arial,Helvetica,sans-serif;cursor:pointer;transition:background-color .2s ease}
 .sb .sb-cta:hover{background:var(--pine)}
@@ -157,13 +178,11 @@ body.is-buying footer,body.is-opening footer{margin:0;padding:22px 16px 28px;tex
 .sb-small{margin:12px 0 0;max-width:none;font-size:.8rem;line-height:1.45;color:var(--muted);text-align:center}
 .sb-small a{color:inherit}
 
-/* Wider screens: the picture and its words sit side by side, like the open book. */
+/* Wider screens: more room around the book. */
 @media (min-width:760px){
-  .sb-book{max-width:980px;margin:0 auto}
+  .sb-book{max-width:1040px;margin:0 auto}
   .sb-slide{padding:24px 24px 6px}
-  .sb-slide.has-words{flex-direction:row;justify-content:center;gap:40px}
-  .sb-slide.has-words .sb-art{flex:0 1 46%;height:100%}
-  .sb-slide.has-words .sb-words{flex:0 1 40%;max-height:100%;text-align:left;font-size:1.5rem;line-height:1.55}
+  .sb-folio{font-size:12px}
   .sb-turn{justify-content:center;gap:22px}
   .sb-where{min-width:200px}
   .sb-bar{grid-template-columns:1fr auto;gap:20px;padding:14px 24px;border:1px solid var(--line);border-radius:20px;margin:0 24px 18px}
@@ -171,13 +190,11 @@ body.is-buying footer,body.is-opening footer{margin:0;padding:22px 16px 28px;tex
   .sb-step{padding-top:20px}
   .sb-step h1{font-size:2.4rem}
 }
-/* A phone on its side: give the picture the height and move its words beside it. */
+/* A phone on its side: the book takes the height, the arrows move to the edges. */
 @media (max-height:480px) and (orientation:landscape){
   .sb-book{position:relative;min-height:250px;max-width:none}
   .sb-slide{padding:8px 64px 2px}
-  .sb-slide.has-words{flex-direction:row;justify-content:center;gap:20px}
-  .sb-slide.has-words .sb-art{flex:0 1 40%;height:100%}
-  .sb-slide.has-words .sb-words{flex:0 1 52%;max-height:100%;text-align:left;font-size:1.125rem;line-height:1.5}
+  .sb-caption{display:none}
   /* The arrows sit at the two edges, level with the middle of the page. */
   .sb-turn{position:absolute;left:0;right:0;top:calc((100% - 66px)/2 - 22px);justify-content:space-between;gap:0;padding:0 8px;pointer-events:none}
   .sb-turn .sb-arrow{pointer-events:auto}

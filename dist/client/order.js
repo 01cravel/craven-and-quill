@@ -72,14 +72,14 @@ function showBuy(){
     if(back){$('#sb-pay-note').textContent='Your payment wasn’t finished, so nothing has been charged. Your book is still here.';$('#sb-pay-note').hidden=false;}
     if(testCopy){$('#sb-pay-note').textContent='Test copy. Nothing you choose here is saved to this customer’s book, and Pay is switched off.';$('#sb-pay-note').hidden=false;}
     try{history.replaceState({...history.state,sb:back?'pay':'book',sbDepth:0},'');}catch{}
-    renderPrices();go(back?'pay':'book',false);ping({});
+    renderPrices();go(back?'pay':'book',false);fitWords();ping({});
     // The flip-through book page (book.html) sends its Order button here, straight to the sizes.
     if(!back&&query.get('step')==='options')go('size');
   }else renderPrices();
 }
 function renderPrices(){
   const p=priceFor(size);if(!p)return;
-  const bar=$('#sb-price');bar.replaceChildren();if(p.was)bar.append(el('s','',money(p.was)));bar.append(el('b','',money(p.total)),el('span','','with UK postage'));
+  const bar=$('#sb-price');bar.replaceChildren(el('b','',money(p.total)));if(p.was)bar.append(el('s','',money(p.was)));bar.append(el('span','','with UK postage'));
   const box=$('#sb-sizes'),list=sizes();box.replaceChildren();
   for(const s of list){
     const q=priceFor(s);if(!q)continue;
@@ -111,7 +111,7 @@ function go(name,push=true){
   screen=name;for(const s of ['book','size','pay'])$('#sb-'+s).hidden=s!==name;
   if(push){try{history.pushState({...history.state,sb:name,sbDepth:(history.state?.sbDepth||0)+1},'');}catch{}}
   scrollTo(0,0);
-  if(name==='book')requestAnimationFrame(()=>{jump(at);pump();});else $('#sb-'+name+' h1')?.focus({preventScroll:true});
+  if(name==='book')requestAnimationFrame(()=>{jump(at);fitWords();pump();});else $('#sb-'+name+' h1')?.focus({preventScroll:true});
   if(name==='size'&&push)ping({step:'options'});
   if(name==='pay'){renderPrices();if(push)ping({step:'delivery'});}
 }
@@ -125,23 +125,33 @@ function buildReader(){
   const reader=$('#sb-reader'),name=childName(),title=order.story?.title||'Your book',spreads=order.story?.spreads||[];
   const pages=order.bookPages?.length===24?order.bookPages:null,peek=order.peek||null,noArt=!pages&&!peek;
   slides=[];reader.replaceChildren();
-  const add=({label,fileKey,alt,words,printed,cover})=>{
-    const node=el('article','sb-slide'),art=el('div','sb-art'),pic=el('div','sb-pic');node.setAttribute('aria-label',label);art.append(pic);node.append(art);
-    const rec={label,fileKey:fileKey||null,pic,img:null,state:fileKey?'idle':'none'};
+  // Every slide is the book itself: the closed hardback for the covers, the open book for the story
+  // (picture page on the left, words page on the right).
+  const add=({kind,label,fileKey,alt,words,printed,number})=>{
+    const node=el('article','sb-slide is-'+kind),art=el('div','sb-art');node.setAttribute('aria-label',label);node.append(art);
+    let pic;
+    if(kind==='spread'){
+      const open=el('div','sb-open'),right=el('div','sb-leaf sb-right');pic=el('div','sb-leaf sb-left sb-pic');
+      right.append(el('p','sb-words',words||''),el('small','sb-folio',String(number)));open.append(pic,right);art.append(open);
+      const caption=el('p','sb-caption',words||'');caption.hidden=true;caption.setAttribute('aria-hidden','true');node.append(caption);
+    }else{
+      pic=el('div','sb-closed sb-pic'+(kind==='back'?' is-back':''));art.append(pic);
+      if(words)node.append(el('p','sb-after',words));
+    }
+    const rec={label,fileKey:fileKey||null,pic,img:null,state:fileKey?'idle':'none',node};
     if(fileKey){
       pic.classList.add('is-waiting');const im=new Image();im.alt=alt;im.decoding='async';im.draggable=false;pic.append(im);rec.img=im;
-      if(cover&&!printed){const band=el('div','sb-band');band.append(el('small','','A personalised story for '+(name||'someone special')),el('strong','',title));pic.append(band);}
-      if(words){node.classList.add('has-words');node.append(el('p','sb-words',words));}
+      if(kind==='cover'&&!printed){const band=el('div','sb-band');band.append(el('small','','A personalised story for '+(name||'someone special')),el('strong','',title));pic.append(band);}
     }else{
       pic.classList.add('is-blank');
-      if(cover){pic.append(el('small','','A personalised story for '+(name||'someone special')),el('strong','',title));if(noArt)pic.append(el('small','','We draw the pictures after you order. You approve the whole book before we print it.'));}
-      else pic.append(el('p','',words||''));
+      if(kind==='cover'){pic.append(el('small','','A personalised story for '+(name||'someone special')),el('strong','',title));if(noArt)pic.append(el('small','','We draw the pictures after you order. You approve the whole book before we print it.'));}
+      else pic.append(el('small','','This picture is drawn after you order.'));
     }
     slides.push(rec);reader.append(node);
   };
-  add({label:'Front cover',fileKey:pages?pages[0]:peek?.cover,alt:'Front cover of '+title,printed:!!pages,cover:true});
-  spreads.forEach((p,i)=>add({label:'Page '+(i+1)+' of '+spreads.length,fileKey:pages?pages[2+2*i]:peek?.scenes?.[i],alt:'The picture for page '+(i+1),words:p.text}));
-  if(pages)add({label:'Back cover',fileKey:pages[23],alt:'Back cover of '+title,words:'The end. That’s '+(name?poss(name):'the')+' whole book.'});
+  add({kind:'cover',label:'Front cover',fileKey:pages?pages[0]:peek?.cover,alt:'Front cover of '+title,printed:!!pages});
+  spreads.forEach((p,i)=>add({kind:'spread',label:'Page '+(i+1)+' of '+spreads.length,fileKey:pages?pages[2+2*i]:peek?.scenes?.[i],alt:'The picture for page '+(i+1),words:p.text,number:i+1}));
+  if(pages)add({kind:'back',label:'Back cover',fileKey:pages[23],alt:'Back cover of '+title,words:'The end. That’s '+(name?poss(name):'the')+' whole book.'});
   // The cover was asked for by name before the book's details arrived. It is the same picture the first slide wants.
   const first=slides[0];
   if(first.fileKey&&bootCover&&(!!order.bookPages)===!!pages)urls.set(first.fileKey,bootCover.then(b=>b?URL.createObjectURL(b):fetchPicture(first.fileKey)));
@@ -153,6 +163,17 @@ function buildReader(){
   reader.addEventListener('click',e=>{if(e.target.closest('.sb-words,button,a'))return;const r=reader.getBoundingClientRect();turn(e.clientX<r.left+r.width*.35?-1:1);});
   reader.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();turn(1);}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1);}});
   $('#sb-prev').onclick=()=>turn(-1);$('#sb-next').onclick=()=>turn(1);
+}
+// The words sit on the right-hand page at the size the page gives them. If they would not fit they are made smaller,
+// and where that leaves them too small to read comfortably (long pages on a small phone) the same words are also
+// shown under the book.
+function fitWords(){
+  if(!built||screen!=='book'||$('#sb').hidden)return;
+  const fit=decide=>{let changed=false;for(const s of slides){const page=s.node.querySelector('.sb-right'),words=page?.querySelector('.sb-words'),caption=s.node.querySelector('.sb-caption');if(!words||!page.clientHeight)continue;
+    let size=Math.max(11,Math.min(25,page.clientWidth*.086));words.style.fontSize=size+'px';   // about a twelfth of the page's width
+    while(words.scrollHeight>page.clientHeight+1&&size>9){size-=.5;words.style.fontSize=size+'px';}
+    if(decide&&caption){const hide=size>=12.5;if(caption.hidden!==hide){caption.hidden=hide;changed=true;}}}return changed;};
+  if(fit(true))fit(false);   // a caption takes room from the book, so the words are fitted once more
 }
 function setAt(i){
   at=i;$('#sb-prev').disabled=i===0;$('#sb-next').disabled=i===slides.length-1;
@@ -177,7 +198,9 @@ function pump(){
       .finally(()=>{active--;pump();});
   }
 }
-addEventListener('resize',()=>{setVh();if(built&&screen==='book'&&!$('#sb').hidden)jump(at);});
+addEventListener('resize',()=>{setVh();if(built&&screen==='book'&&!$('#sb').hidden){fitWords();jump(at);}});
+// The story font changes the size of the words when it arrives, so they are fitted again then.
+document.fonts?.ready?.then(()=>fitWords()).catch(()=>{});
 
 /* Delivery and pay */
 const line1=$('#sb-line1'),fields=()=>({name:$('#sb-name'),line1,line2:$('#sb-line2'),town:$('#sb-town'),postcode:$('#sb-postcode')});

@@ -68,18 +68,39 @@ test('saved book: the real printed pages are used when they exist, the drawn-ear
  const reader=between(source,'function buildReader(){','function setAt(i){');
  assert.match(reader,/const pages=order\.bookPages\?\.length===24\?order\.bookPages:null/);
  assert.match(reader,/fileKey:pages\?pages\[0\]:peek\?\.cover/);assert.match(reader,/fileKey:pages\?pages\[2\+2\*i\]:peek\?\.scenes\?\.\[i\]/,'picture pages are the even pages after the opening page');
- assert.match(reader,/if\(pages\)add\(\{label:'Back cover',fileKey:pages\[23\]/);
- assert.match(reader,/if\(cover&&!printed\)/,'only a cover with no printed title gets the title set over it');
+ assert.match(reader,/if\(pages\)add\(\{kind:'back',label:'Back cover',fileKey:pages\[23\]/);
+ assert.match(reader,/if\(kind==='cover'&&!printed\)/,'only a cover with no printed title gets the title set over it');
  // Pictures load with the key in a header, two at a time, the page on show first.
  assert.match(source,/fetch\('\/api\/orders\/'\+id\+'\/file\?file='\+encodeURIComponent\(fileKey\),\{headers:auth\(\)\}\)/);assert.match(source,/while\(active<2\)\{/);assert.match(source,/\[at,at\+1,\.\.\.slides\.keys\(\)\]\.find\(n=>slides\[n\]\?\.state==='idle'\)/);
 });
 
-test('saved book: the book is shown flat, never tilted or drawn, and fits one phone screen',()=>{
- for(const rule of css.match(/[^{}]*\.sb-(?:pic|slide|size-pic|total-pic|art|reader|loading-page|band)[^{}]*\{[^}]*\}/g)||[])assert.doesNotMatch(rule,/rotate|skew|perspective|matrix/,'no tilt in '+rule.slice(0,40));
+// 1 Dec 2026 (Luke, after the first version): "we've lost the book outline, it doesn't look like a book".
+test('saved book: it looks like a book, a closed hardback for the covers and an open book for the story, never tilted',()=>{
+ for(const rule of css.match(/[^{}]*\.sb-(?:pic|slide|size-pic|total-pic|art|reader|loading-page|band|open|closed|leaf|left|right)[^{}]*\{[^}]*\}/g)||[])assert.doesNotMatch(rule,/rotate|skew|perspective|matrix/,'no tilt in '+rule.slice(0,40));
+ // The open book: dark boards, two facing pages, the fold between them.
+ assert.match(css,/\.sb-open\{[^}]*display:grid;grid-template-columns:1fr 1fr;[^}]*aspect-ratio:2000\/1414;[^}]*background:#17332c/);
+ assert.match(css,/\.sb-left::after\{[^}]*linear-gradient\(to right,rgba\(0,0,0,0\),rgba\(0,0,0,\.22\)\)/,'the fold shades the picture page');assert.match(css,/\.sb-right::before\{[^}]*linear-gradient\(to left/,'and the words page');
+ // The closed hardback: real page shape, a hinge down the spine side, the page block showing at the edge.
+ assert.match(css,/\.sb-closed\{[^}]*aspect-ratio:1000\/1414;[^}]*border-radius:3px 9px 9px 3px;[^}]*box-shadow:[^}]*#efe9da[^}]*#cfc6ae/);assert.match(css,/\.sb-closed::before\{[^}]*inset:0 auto 0 0;width:6\.5%/);assert.match(css,/\.sb-closed\.is-back\{[^}]*border-radius:9px 3px 3px 9px/,'the back cover hinges on the other side');
+ assert.match(css,/\.sb-pic img\{[^}]*object-fit:cover/);
+ const reader=between(source,'function buildReader(){','function setAt(i){');
+ assert.match(reader,/if\(kind==='spread'\)\{\s*const open=el\('div','sb-open'\),right=el\('div','sb-leaf sb-right'\);pic=el\('div','sb-leaf sb-left sb-pic'\);/,'picture page on the left');
+ assert.match(reader,/right\.append\(el\('p','sb-words',words\|\|''\),el\('small','sb-folio',String\(number\)\)\);open\.append\(pic,right\);/,'words and page number on the right');
+ assert.match(reader,/pic=el\('div','sb-closed sb-pic'\+\(kind==='back'\?' is-back':''\)\);/);
+ // It still fits one phone screen, one flick turns one page.
  assert.match(css,/\.sb-book\{[^}]*height:calc\(var\(--sbvh,100vh\) - var\(--head\)\)/);assert.match(css,/@supports \(height:100svh\)\{\.sb-book\{height:calc\(100svh - var\(--head\)\)\}\}/);
- assert.match(css,/\.sb-pic\{[^}]*aspect-ratio:1000\/1414/,'pictures keep the real page shape');assert.match(css,/\.sb-pic img\{[^}]*object-fit:cover/);
- assert.match(css,/\.sb-reader\{[^}]*scroll-snap-type:x mandatory/);assert.match(css,/\.sb-slide\{[^}]*scroll-snap-stop:always/,'one flick turns one page');
- assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);
+ assert.match(css,/\.sb-reader\{[^}]*scroll-snap-type:x mandatory/);assert.match(css,/\.sb-slide\{[^}]*scroll-snap-stop:always/);assert.match(css,/@media \(prefers-reduced-motion:reduce\)/);
+});
+
+test('saved book: the words are sized to the page, shrink only if they would not fit, and long ones are repeated under the book',()=>{
+ const fit=between(source,'function fitWords(){','function setAt(i){');
+ assert.match(fit,/let size=Math\.max\(11,Math\.min\(25,page\.clientWidth\*\.086\)\);words\.style\.fontSize=size\+'px';/);
+ assert.match(fit,/while\(words\.scrollHeight>page\.clientHeight\+1&&size>9\)\{size-=\.5;words\.style\.fontSize=size\+'px';\}/);
+ assert.match(fit,/const hide=size>=12\.5;/,'under 12.5px the words are also shown below the book');
+ assert.match(source,/requestAnimationFrame\(\(\)=>\{jump\(at\);fitWords\(\);pump\(\);\}\)/);assert.match(source,/document\.fonts\?\.ready\?\.then\(\(\)=>fitWords\(\)\)/,'fitted again when the story font arrives');
+ // Sizes must not depend on features that differ between browsers (Safari laid these out differently).
+ assert.doesNotMatch(css,/text-wrap:pretty/);assert.doesNotMatch(css,/\.sb-words\{[^}]*cqw/);assert.match(css,/\.sb-price span\{display:block\}/);
+ assert.match(source,/bar\.replaceChildren\(el\('b','',money\(p\.total\)\)\);if\(p\.was\)bar\.append\(el\('s','',money\(p\.was\)\)\);/);
 });
 
 test('saved book: the Christmas order date shows until 14 December, says today on the day, then goes',()=>{
