@@ -53702,6 +53702,43 @@ function wishes(w) {
 var shownBook = (o) => o.data.proof || o.payment_status === "unpaid" && o.data.preview || null;
 var giftOff = (d, size) => !d.discount?.ownerGift ? 0 : d.discount.percent ? Math.round(orderTotal(size, !!d.fullPrice) * d.discount.percent / 100) : d.discount.amountPence;
 var discountView = (d) => d.discount?.ownerGift ? { ...d.discount, offBySize: Object.fromEntries(Object.keys(PRODUCTS).map((k) => [k, giftOff(d, k)])) } : d.discount || null;
+async function repriceSavedBooks(env2, { dryRun = true, actor }) {
+  const rows = (await q(env2, "SELECT id,size,amount,revision,state FROM customer_orders WHERE payment_status='unpaid' AND status='saved' AND session_id IS NULL").all()).results || [];
+  const out = { dryRun, checked: rows.length, changed: [], skipped: [] };
+  for (const r of rows) {
+    let d;
+    try {
+      d = JSON.parse(r.state);
+    } catch {
+      continue;
+    }
+    if (!d.fullPrice || !PRODUCTS[r.size]) continue;
+    const who = { id: r.id, names: safeText(d.names, 60), size: r.size, from: r.amount };
+    if (d.discount && !d.discount.ownerGift) {
+      out.skipped.push({ ...who, why: "has another kind of code" });
+      continue;
+    }
+    d.fullPrice = false;
+    const off3 = giftOff(d, r.size);
+    if (d.discount?.ownerGift) d.discount.amountPence = off3;
+    const amount = orderTotal(r.size, false) - off3;
+    if (amount >= r.amount) {
+      out.skipped.push({ ...who, why: "would not be cheaper" });
+      continue;
+    }
+    d.repriced = [...d.repriced || [], { at: now2(), from: r.amount, to: amount, by: actor }];
+    if (!dryRun) {
+      const done2 = await q(env2, "UPDATE customer_orders SET amount=?1,state=?2,revision=revision+1 WHERE id=?3 AND revision=?4 AND payment_status='unpaid' AND status='saved' AND session_id IS NULL RETURNING id", amount, JSON.stringify(d), r.id, r.revision).first();
+      if (!done2) {
+        out.skipped.push({ ...who, why: "changed while this ran" });
+        continue;
+      }
+      await audit(env2, r.id, "repriced", actor, { from: r.amount, to: amount });
+    }
+    out.changed.push({ ...who, to: amount });
+  }
+  return out;
+}
 var previewSig = (env2, id, n, hash) => hmac(env2.ORDER_LINK_SECRET, `${id}:preview:${n}:${hash}`);
 async function previewImageUrl(env2, origin, o, n) {
   requireThat(env2.ORDER_LINK_SECRET && o.data.preview, "Private order links are being connected.", 503);
@@ -54569,6 +54606,14 @@ You can stop offer emails here: ${unsubscribe}`;
       requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
       requireThat(req.headers.get("origin") === url.origin, "Reload this page before saving.", 403);
       return reply(await runArtworkJobs(env2));
+    }
+    if (path === "/api/orders/admin/reprice-saved") {
+      requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
+      if (req.method === "GET") return reply(await repriceSavedBooks(env2, { dryRun: true, actor: "cravenluke@gmail.com" }));
+      requireThat(req.method === "POST" && req.headers.get("origin") === url.origin, "Reload this page before saving.", 403);
+      const b2 = await req.json().catch(() => ({}));
+      requireThat(b2.confirm === true, "Confirm the re-price.");
+      return reply(await repriceSavedBooks(env2, { dryRun: b2.dryRun !== false, actor: "cravenluke@gmail.com" }));
     }
     if (path === "/api/orders/admin/character-emails") {
       requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);

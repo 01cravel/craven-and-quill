@@ -617,3 +617,30 @@ test('unsaved books: a consenting shopper whose browser never saved their book g
  let r=await rescueUnsavedBooks(env);assert.deepEqual(r,{made:1,failed:0});assert.equal(stories,1);
  const rows=env.DB.sqlite.prepare('SELECT email,payment_status FROM customer_orders').all();assert.deepEqual(rows.map(x=>x.email),['lost@family.co.uk']);assert.equal(rows[0].payment_status,'unpaid');
  r=await rescueUnsavedBooks(env);assert.deepEqual(r,{made:0,failed:0});assert.equal(stories,1,'never built twice');});
+test('owner re-prices saved books stuck on the old higher price; dry run first, paid and open-payment books untouched',async()=>{
+ const env=environment();const set=(id,fn)=>{const row=env.DB.sqlite.prepare('SELECT * FROM customer_orders WHERE id=?').get(id);const data=JSON.parse(row.state);const cols=fn(data)||{};env.DB.sqlite.prepare('UPDATE customer_orders SET state=?,amount=?,payment_status=?,status=?,session_id=? WHERE id=?').run(JSON.stringify(data),cols.amount??row.amount,cols.pay??row.payment_status,cols.status??row.status,cols.session??row.session_id,id);};
+ const gift={code:'THANKYOU10PC',percent:10,amountPence:440,ownerGift:true};
+ // Two real saves (more would hit the save limit); the rest are copies of the A4 one under new ids.
+ const A=(await create(env,'a4')).id,G=(await create(env,'a5')).id;const cols=env.DB.sqlite.prepare('PRAGMA table_info(customer_orders)').all().map(c=>c.name),src=env.DB.sqlite.prepare('SELECT * FROM customer_orders WHERE id=?').get(A);
+ const copy=()=>{const id=crypto.randomUUID();env.DB.sqlite.prepare(`INSERT INTO customer_orders (${cols.join(',')}) VALUES (${cols.map(()=>'?').join(',')})`).run(...cols.map(c=>c==='id'?id:src[c]));return id;};
+ const B=copy(),C=copy(),D=copy(),E=copy(),F=copy();
+ set(A,d=>{d.fullPrice=true;d.discount={...gift};return {amount:3958};});
+ set(B,d=>{d.fullPrice=true;return {amount:4398};});
+ set(C,d=>{d.fullPrice=true;d.discount={...gift};return {amount:3958,pay:'paid',status:'awaiting_review'};});
+ set(D,d=>{d.fullPrice=true;d.discount={...gift};return {amount:3958,session:'open-card-page'};});
+ set(E,d=>{d.fullPrice=true;d.discount={code:'FIRST10',amountPence:400,firstOrder:true};return {amount:3998};});
+ set(G,d=>{d.fullPrice=true;d.discount={...gift,amountPence:390};return {amount:3508};});
+ const amounts=()=>Object.fromEntries([['A',A],['B',B],['C',C],['D',D],['E',E],['F',F],['G',G]].map(([k,id])=>[k,env.DB.sqlite.prepare('SELECT amount FROM customer_orders WHERE id=?').get(id).amount]));
+ const before=amounts();assert.deepEqual(before,{A:3958,B:4398,C:3958,D:3958,E:3998,F:3398,G:3508});
+ assert.equal((await request(env,'/admin/reprice-saved',null,{auth:false})).status,401);
+ assert.equal((await request(env,'/admin/reprice-saved',{confirm:true,dryRun:false},{admin:true,headers:{Origin:'https://evil.test'}})).status,403);
+ assert.equal((await request(env,'/admin/reprice-saved',{dryRun:false},{admin:true})).status,400);
+ let r=await request(env,'/admin/reprice-saved',null,{admin:true});assert.equal(r.status,200);let d=await r.json();
+ assert.equal(d.dryRun,true);assert.deepEqual(d.changed.map(x=>[x.from,x.to]).sort(),[[3508,2608],[3958,3058],[4398,3398]]);assert.deepEqual(d.skipped.map(x=>x.why),['has another kind of code']);assert.deepEqual(amounts(),before,'a dry run writes nothing');
+ r=await request(env,'/admin/reprice-saved',{confirm:true},{admin:true});d=await r.json();assert.equal(d.dryRun,true);assert.deepEqual(amounts(),before,'still a dry run unless dryRun is false');
+ r=await request(env,'/admin/reprice-saved',{confirm:true,dryRun:false},{admin:true});assert.equal(r.status,200);d=await r.json();assert.equal(d.dryRun,false);assert.equal(d.changed.length,3);
+ assert.deepEqual(amounts(),{A:3058,B:3398,C:3958,D:3958,E:3998,F:3398,G:2608});
+ const a=await state(env,A);assert.equal(a.data.fullPrice,false);assert.equal(a.data.discount.amountPence,340);assert.equal(a.data.discount.code,'THANKYOU10PC');assert.deepEqual(a.data.repriced.map(x=>[x.from,x.to]),[[3958,3058]]);
+ assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM order_audit WHERE kind='repriced'").get().n,3);
+ const shown=await (await request(env,'/'+A)).json();assert.equal(shown.amount,3058);assert.equal(shown.fullPrice,false);
+ r=await request(env,'/admin/reprice-saved',{confirm:true,dryRun:false},{admin:true});d=await r.json();assert.equal(d.changed.length,0,'a second run changes nothing');assert.equal(env.calls.length,0);});

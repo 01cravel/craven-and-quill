@@ -32,6 +32,32 @@ const shownBook=o=>o.data.proof||(o.payment_status==='unpaid'&&o.data.preview)||
 // Owner thank-you off a given size: a fixed amount, or a percent of that size's total (so 10% stays 10% when the size changes). (26 Nov 2026)
 const giftOff=(d,size)=>!d.discount?.ownerGift?0:d.discount.percent?Math.round(orderTotal(size,!!d.fullPrice)*d.discount.percent/100):d.discount.amountPence;
 const discountView=d=>d.discount?.ownerGift?{...d.discount,offBySize:Object.fromEntries(Object.keys(PRODUCTS).map(k=>[k,giftOff(d,k)]))}:d.discount||null;
+// 1 Dec 2026 (Luke): books saved while the one-hour price rise was on kept the higher price (A4 £39.99) after that
+// rule was switched off, so people sent a whole-book email were asked £39.58 while new shoppers paid £30.98.
+// Owner action: put every unpaid saved book that is still on the old higher price onto today's price, keeping its
+// thank-you code. dryRun lists what would change and writes nothing. Never touches a paid book, a book with a card
+// page open, or a book carrying any other kind of code.
+async function repriceSavedBooks(env,{dryRun=true,actor}){
+  const rows=(await q(env,"SELECT id,size,amount,revision,state FROM customer_orders WHERE payment_status='unpaid' AND status='saved' AND session_id IS NULL").all()).results||[];
+  const out={dryRun,checked:rows.length,changed:[],skipped:[]};
+  for(const r of rows){
+    let d;try{d=JSON.parse(r.state);}catch{continue;}
+    if(!d.fullPrice||!PRODUCTS[r.size])continue;
+    const who={id:r.id,names:safeText(d.names,60),size:r.size,from:r.amount};
+    if(d.discount&&!d.discount.ownerGift){out.skipped.push({...who,why:'has another kind of code'});continue;}
+    d.fullPrice=false;const off=giftOff(d,r.size);if(d.discount?.ownerGift)d.discount.amountPence=off;
+    const amount=orderTotal(r.size,false)-off;
+    if(amount>=r.amount){out.skipped.push({...who,why:'would not be cheaper'});continue;}
+    d.repriced=[...(d.repriced||[]),{at:now(),from:r.amount,to:amount,by:actor}];
+    if(!dryRun){
+      const done=await q(env,"UPDATE customer_orders SET amount=?1,state=?2,revision=revision+1 WHERE id=?3 AND revision=?4 AND payment_status='unpaid' AND status='saved' AND session_id IS NULL RETURNING id",amount,JSON.stringify(d),r.id,r.revision).first();
+      if(!done){out.skipped.push({...who,why:'changed while this ran'});continue;}
+      await audit(env,r.id,'repriced',actor,{from:r.amount,to:amount});
+    }
+    out.changed.push({...who,to:amount});
+  }
+  return out;
+}
 // Public, signed picture of one preview-book page for the preview email: email apps cannot send the private key.
 // Works only while the book is unpaid and the phone pages match the current preview book. (26 Nov 2026)
 const previewSig=(env,id,n,hash)=>hmac(env.ORDER_LINK_SECRET,`${id}:preview:${n}:${hash}`);
@@ -330,6 +356,8 @@ export async function ordersApi(req,env){const url=new URL(req.url),path=url.pat
  // in a loop whenever it is open, because the host has no timer. (19 Nov 2026)
  if(path==='/api/orders/artwork-step'&&req.method==='POST'){requireThat(await admin(req,env),'Sign in with an email link sent to the owner.',401);requireThat(req.headers.get('origin')===url.origin,'Reload this page before saving.',403);return reply(await runArtworkJobs(env));}
  // 30 Nov 2026 (Luke): one-off character email to shoppers never emailed before. GET lists them, POST sends (owner test first).
+ // 1 Dec 2026 (Luke): owner re-prices saved books still on the old higher price. GET or dryRun shows what would change.
+ if(path==='/api/orders/admin/reprice-saved'){requireThat(await admin(req,env),'Sign in with an email link sent to the owner.',401);if(req.method==='GET')return reply(await repriceSavedBooks(env,{dryRun:true,actor:'cravenluke@gmail.com'}));requireThat(req.method==='POST'&&req.headers.get('origin')===url.origin,'Reload this page before saving.',403);const b=await req.json().catch(()=>({}));requireThat(b.confirm===true,'Confirm the re-price.');return reply(await repriceSavedBooks(env,{dryRun:b.dryRun!==false,actor:'cravenluke@gmail.com'}));}
  if(path==='/api/orders/admin/character-emails'){requireThat(await admin(req,env),'Sign in with an email link sent to the owner.',401);if(req.method==='GET')return reply({candidates:(await characterCandidates(env,Math.min(30,Number(url.searchParams.get('days'))||14))).map(c=>({email:c.email,names:c.names,title:c.title,at:c.at,savedBook:c.savedBook}))});const b=await req.json().catch(()=>({}));requireThat(b.confirm===true&&['owner','customers'].includes(b.to),'Choose who receives this email.');const r=await sendCharacterEmails(env,{to:b.to,owner:'cravenluke@gmail.com',orderLink:async email=>{const row=await q(env,"SELECT id,state FROM customer_orders WHERE lower(email)=?1 AND payment_status='unpaid' ORDER BY created_at DESC LIMIT 1",email).first();if(!row)return null;const d=JSON.parse(row.state);return {title:d.story?.title||'',link:`https://cravenandquill.com/order.html?id=${row.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=character#key=${await privateKey(env,d.privateKey,true)}`};},only:Array.isArray(b.only)?b.only.map(x=>String(x).toLowerCase()):null,days:Math.min(30,Number(b.days)||14)});requireThat(!r.error,r.error||'',503);return reply(r);}
  if(path==='/api/orders/admin'&&req.method==='GET'){requireThat(await admin(req,env),'Sign in with an email link sent to the owner.',401);const search=safeText(url.searchParams.get('search'),100),status=safeText(url.searchParams.get('status'),40),page=Math.max(1,Math.min(1000,Number(url.searchParams.get('page'))||1)),limit=25,pattern='%'+search.replaceAll('%','\\%').replaceAll('_','\\_')+'%';const where="(?1='' OR email LIKE ?2 ESCAPE '\\' OR id LIKE ?2 ESCAPE '\\' OR state LIKE ?2 ESCAPE '\\') AND (?3='' OR status=?3)";const count=await q(env,'SELECT COUNT(*) n FROM customer_orders WHERE '+where,search,pattern,status).first();const rows=(await q(env,'SELECT * FROM customer_orders WHERE '+where+' ORDER BY created_at DESC LIMIT ?4 OFFSET ?5',search,pattern,status,limit,(page-1)*limit).all()).results||[];return reply({orders:rows.map(x=>publicOrder({...x,data:JSON.parse(x.state)},true)),total:count?.n||0,page,pageSize:limit,connections:{payments:checkoutReady(env),gateway:env.PAYMENT_PROVIDER==='ziina'?!!env.ZIINA_ACCESS_TOKEN&&!!env.ZIINA_ACCOUNT_ID:!!env.STRIPE_SECRET_KEY,webhook:env.PAYMENT_PROVIDER==='ziina'?!!env.ZIINA_WEBHOOK_SECRET:!!env.STRIPE_WEBHOOK_SECRET,printer:!!env.PRODIGI_API_KEY,email:!!env.RESEND_API_KEY&&!!env.ORDER_EMAIL_FROM,taxConfirmed:env.ORDER_TAX_CONFIRMED==='true',enabled:env.ORDERS_ENABLED==='true'},policy:'Payment never releases an order. Final customer proof approval and a separate owner approval are required.'});}
  if(path==='/api/orders'&&req.method==='POST'){
