@@ -13,7 +13,7 @@ test('without a key the finder reports unavailable and the page falls back to ty
  assert.equal((await get(env,'search?q=10%20Downing')).status,503);assert.equal((await get(env,'resolve?id=paf_1')).status,503);
 });
 test('search returns only safe suggestions and never leaks the key',async()=>{
- const env=supplierEnv();assert.deepEqual(await (await get(env,'status')).json(),{available:true});
+ const env=supplierEnv();assert.deepEqual(await (await get(env,'status')).json(),{available:true});env.calls.length=0;   // the status check may ask the service whether the key is usable
  const r=await get(env,'search?q=10%20Downing');const body=await r.text();
  assert.equal(r.status,200);assert.ok(!body.includes('ak_test_key'));assert.deepEqual(JSON.parse(body),{hits:[{id:hit.id,suggestion:hit.suggestion}]});
  const called=new URL(env.calls[0]);assert.equal(called.origin+called.pathname,'https://api.ideal-postcodes.co.uk/v1/autocomplete/addresses');assert.equal(called.searchParams.get('query'),'10 Downing');assert.equal(called.searchParams.get('api_key'),'ak_test_key');
@@ -67,4 +67,17 @@ test('requests to the address service say which site they come from, and a worki
  let seen=null,mails=0;const env={IDEAL_POSTCODES_API_KEY:'ak_test_key',RESEND_API_KEY:'re_test',ORDER_EMAIL_FROM:'books@example.test',BOOK_ASSETS:{async head(){return null;},async put(){}},
   fetch:async(url,init)=>{if(String(url).includes('api.resend.com')){mails++;return Response.json({id:'m'});}seen=init.headers;return Response.json({result:{hits:[hit]},code:2000,message:'Success'});}};
  assert.equal((await get(env,'search?q=10%20Downing')).status,200);assert.equal(seen.Origin,'https://cq.test');assert.equal(seen.Referer,'https://cq.test/');assert.equal(mails,0);
+});
+
+// Luke chose not to top up the address service, so "available" must mean it really works.
+test('the finder only says it is available when the key can really be used, and remembers the answer for a while',async()=>{
+ let keyCalls=0,usable=false;const env={IDEAL_POSTCODES_API_KEY:'ak_empty_key',fetch:async url=>{if(String(url).includes('/keys/')){keyCalls++;return Response.json({result:{available:usable},code:2000,message:'Success'});}return Response.json({code:4020,message:'Key balance depleted'},{status:402});}};
+ assert.deepEqual(await (await get(env,'status')).json(),{available:false},'no lookups left: pages must not offer a search');
+ usable=true;assert.deepEqual(await (await get(env,'status')).json(),{available:false});assert.equal(keyCalls,1,'the service is asked once, then the answer is kept for ten minutes');
+ // An unclear answer never switches a working finder off.
+ const blip={IDEAL_POSTCODES_API_KEY:'ak_blip_key',fetch:async url=>{if(String(url).includes('/keys/'))throw new Error('timeout');return Response.json({result:{hits:[hit]},code:2000,message:'Success'});}};
+ assert.deepEqual(await (await get(blip,'status')).json(),{available:true});
+ // A search refused for an empty balance switches it off straight away.
+ const ran={IDEAL_POSTCODES_API_KEY:'ak_ran_out_key',fetch:async url=>String(url).includes('/keys/')?Response.json({result:{available:true},code:2000,message:'Success'}):Response.json({code:4020,message:'Key balance depleted'},{status:402})};
+ assert.deepEqual(await (await get(ran,'status')).json(),{available:true});assert.equal((await get(ran,'search?q=10%20Downing')).status,502);assert.deepEqual(await (await get(ran,'status')).json(),{available:false});
 });

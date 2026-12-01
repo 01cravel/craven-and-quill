@@ -70,7 +70,7 @@ function showBuy(){
     // Back from the payment page without paying (that link carries no key): straight to delivery and pay.
     const back=!linkKey&&order.status==='awaiting_payment';
     if(back){$('#sb-pay-note').textContent='Your payment wasn’t finished, so nothing has been charged. Your book is still here.';$('#sb-pay-note').hidden=false;}
-    if(testCopy){$('#sb-pay-note').textContent='Test copy. Nothing you choose here is saved to this customer’s book, and Pay is switched off.';$('#sb-pay-note').hidden=false;}
+    if(testCopy){$('#sb-pay-note').textContent='Test copy: nothing is saved and Pay is off.';$('#sb-pay-note').hidden=false;}
     try{history.replaceState({...history.state,sb:back?'pay':'book',sbDepth:0},'');}catch{}
     renderPrices();go(back?'pay':'book',false);fitWords();ping({});
     // The flip-through book page (book.html) sends its Order button here, straight to the sizes.
@@ -209,6 +209,24 @@ const validPostcode=v=>/^[A-Z]{1,2}\d[A-Z\d]? \d[A-Z]{2}$/.test(tidyPostcode(v))
 function showLine2(on){$('#sb-line2-wrap').hidden=!on;$('#sb-add-line2').hidden=on;}
 function fillForm(){const r=order.recipient||{},a=r.address||{},f=fields();f.name.value=r.name||'';f.line1.value=a.line1||'';f.line2.value=a.line2||'';f.town.value=a.townOrCity||'';f.postcode.value=a.postalOrZipCode||'';county=a.stateOrCounty||'';showLine2(!!a.line2);}
 $('#sb-add-line2').onclick=()=>{showLine2(true);$('#sb-line2').focus();};
+// 1 Dec 2026 (Luke, on his phone: "it feels crowded when you load up the keyboard"). Typing the address is one box at a time:
+// the box being typed in moves to the top of the screen, so with the keyboard up only it and the next box show, and
+// the keyboard's own key moves on to the next box. After the last box the keyboard closes and the total and Pay come into view.
+let focusTimer=0;
+const addressBoxes=()=>$$('#sb-form input').filter(i=>i.id!=='sb-code-input'&&i.offsetParent!==null);
+for(const input of $$('#sb-form input')){
+  if(input.id==='sb-code-input')continue;
+  input.addEventListener('keydown',e=>{
+    if(e.key!=='Enter'||e.isComposing)return;
+    if(input===line1&&activeHit>=0&&!$('#sb-hits').hidden)return;   // Enter is choosing a suggested address
+    e.preventDefault();const boxes=addressBoxes(),next=boxes[boxes.indexOf(input)+1];
+    if(next)next.focus();else{input.blur();$('#sb-paybtn').scrollIntoView({block:'center',behavior:reduceMotion?'auto':'smooth'});}
+  });
+  input.addEventListener('focus',()=>{
+    if(finePointer)return;clearTimeout(focusTimer);
+    focusTimer=setTimeout(()=>{if(document.activeElement!==input)return;const label=document.querySelector('label[for="'+input.id+'"]')||input;scrollTo({top:Math.max(0,label.getBoundingClientRect().top+scrollY-14),behavior:reduceMotion?'auto':'smooth'});},320);
+  });
+}
 // A box that was marked stops being marked as soon as it is typed in.
 for(const input of $$('#sb-form input'))input.addEventListener('input',()=>{if(input.getAttribute('aria-invalid')==='true'){input.setAttribute('aria-invalid','false');input.removeAttribute('aria-describedby');document.getElementById(input.id+'-need')?.remove();}});
 $('#sb-postcode').addEventListener('blur',e=>{e.target.value=tidyPostcode(e.target.value);});
@@ -266,7 +284,9 @@ $('#sb-code-apply').onclick=async()=>{const button=$('#sb-code-apply'),code=$('#
 /* UK address finder: type the first line or a postcode, pick the address. Typing it all in always works too. */
 let finderOn=false,findTimer=0,findCtl=null,hits=[],activeHit=-1;
 const findNote=text=>{$('#sb-find-note').textContent=text;};
-async function startFinder(){try{const r=await fetch('/api/address/status',{signal:AbortSignal.timeout(4000)});finderOn=r.ok&&(await r.json()).available===true;}catch{finderOn=false;}}
+// The address box only invites a search when the search really works; otherwise it just asks for the house number and street.
+const finderHint=()=>{line1.placeholder=finderOn?'Start typing, or your postcode':'House number and street';};
+async function startFinder(){try{const r=await fetch('/api/address/status',{signal:AbortSignal.timeout(4000)});finderOn=r.ok&&(await r.json()).available===true;}catch{finderOn=false;}finderHint();}
 function closeHits(){hits=[];activeHit=-1;$('#sb-hits').hidden=true;$('#sb-hits').replaceChildren();line1.setAttribute('aria-expanded','false');line1.removeAttribute('aria-activedescendant');}
 function markHit(){[...$('#sb-hits').children].forEach((li,i)=>li.setAttribute('aria-selected',String(i===activeHit)));if(activeHit>=0)line1.setAttribute('aria-activedescendant','sb-hit-'+activeHit);else line1.removeAttribute('aria-activedescendant');}
 async function searchAddress(text){
@@ -275,7 +295,7 @@ async function searchAddress(text){
     const r=await fetch('/api/address/search?q='+encodeURIComponent(text),{signal:ctl.signal}),d=await r.json().catch(()=>({}));
     if(ctl!==findCtl)return;
     // When the address service is down the shopper is told, instead of the box just doing nothing.
-    if(!r.ok){if(r.status!==429)finderOn=false;closeHits();findNote(r.status===429?'Too many searches. Please type your address in.':'Address search isn’t working right now. Please type your address in.');return;}
+    if(!r.ok){if(r.status!==429){finderOn=false;finderHint();}closeHits();findNote(r.status===429?'Too many searches. Please type your address in.':'Address search isn’t working right now. Please type your address in.');return;}
     hits=d.hits||[];activeHit=-1;const list=$('#sb-hits');list.replaceChildren();findNote(hits.length?'':'No match yet. Keep typing, or type the address in yourself.');
     hits.forEach((hit,i)=>{const li=el('li','',hit.suggestion);li.id='sb-hit-'+i;li.setAttribute('role','option');li.setAttribute('aria-selected','false');li.addEventListener('pointerdown',ev=>ev.preventDefault());li.addEventListener('click',()=>pickAddress(i));list.append(li);});
     list.hidden=!hits.length;line1.setAttribute('aria-expanded',String(hits.length>0));

@@ -41,6 +41,18 @@ async function tellOwner(env,reason){
   }catch{}
 }
 
+// Luke chose not to top up the address service (1 Dec 2026), so "available" has to mean it really works: pages were
+// inviting a search that always failed. The service says, free of charge, whether a key can be used; that answer is
+// remembered for ten minutes. Anything unclear counts as usable, so a blip never switches a working finder off.
+const keyChecks=new Map();
+async function usable(env,site){
+  const key=env.IDEAL_POSTCODES_API_KEY,seen=keyChecks.get(key);
+  if(seen&&Date.now()-seen.at<10*60*1000)return seen.ok;
+  let ok=true;
+  try{const r=await supplier(env,'/keys/'+encodeURIComponent(key),{},site);if(r.ok&&r.data?.result?.available===false)ok=false;}catch{}
+  keyChecks.set(key,{at:Date.now(),ok});return ok;
+}
+
 export function addressFromSupplier(a){
   const postcode=text(a?.postcode,12).toUpperCase();
   return {line1:text(a?.line_1,200),line2:text([a?.line_2,a?.line_3].filter(Boolean).join(', '),200),townOrCity:text(a?.post_town,100),county:text(a?.county,100),postcode};
@@ -54,7 +66,7 @@ export async function addressApi(request,env){
   if(origin&&origin!==url.origin)return reply({error:'Please reload the page and try again.'},403);
   const available=!!env.IDEAL_POSTCODES_API_KEY;
   const action=url.pathname.slice('/api/address/'.length);
-  if(action==='status')return reply({available});
+  if(action==='status')return reply({available:available&&await usable(env,url.origin)});
   // Owner only: what the address service really answers right now, and whether the key is usable.
   if(action==='check'){
     if(!await ownerSession(request,env))return reply({error:'Not found.'},404);
@@ -71,7 +83,7 @@ export async function addressApi(request,env){
     if(limited('search',request))return reply({error:'Too many searches. Enter the address instead.'},429);
     try{
       const r=await supplier(env,'/autocomplete/addresses',{query,limit:'7',context:'gbr'},url.origin);
-      if(!r.ok){await tellOwner(env,why(r));return reply({error:'Address search is unavailable. Enter the address instead.'},502);}
+      if(!r.ok){if(r.data?.code===4020)keyChecks.set(env.IDEAL_POSTCODES_API_KEY,{at:Date.now(),ok:false});await tellOwner(env,why(r));return reply({error:'Address search is unavailable. Enter the address instead.'},502);}
       const hits=(r.data.result?.hits||[]).filter(hit=>typeof hit?.id==='string'&&/^[A-Za-z0-9_]{1,40}$/.test(hit.id)).map(hit=>({id:hit.id,suggestion:text(hit.suggestion,160)})).slice(0,7);
       return reply({hits});
     }catch(error){await tellOwner(env,'no answer ('+text(error?.name||'error',40)+')');return reply({error:'Address search is unavailable. Enter the address instead.'},502);}

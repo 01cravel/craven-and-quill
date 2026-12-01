@@ -47,9 +47,23 @@ test('saved book: delivery asks for what the printer needs and Pay sends it with
  assert.deepEqual([...ctx.out],['YO1 7AA',true,true,false,false]);
 });
 
+// 1 Dec 2026 (Luke, on his phone): "it feels crowded when you load up the keyboard".
+test('saved book: on a phone the address is typed one box at a time, and nothing sits between the heading and the boxes',()=>{
+ const pay=between(html,'id="sb-pay"','id="status-view"');
+ assert.match(pay,/<h1 id="sb-pay-title" tabindex="-1">Where should it go\?<\/h1>\s*<p class="sb-note" id="sb-pay-note" role="status" hidden><\/p>\s*<form id="sb-form" novalidate>/,'no paragraph above the form');
+ for(const [id,hint] of [['sb-name','next'],['sb-line1','next'],['sb-line2','next'],['sb-town','next'],['sb-postcode','done']])assert.match(pay,new RegExp('<input id="'+id+'"[^>]*enterkeyhint="'+hint+'"'),id+' has the right keyboard key');
+ assert.match(pay,/<input id="sb-line1"[^>]*placeholder="House number and street"/,'no search is promised unless it works');
+ assert.match(pay,/We email it to you within 2 days, then print and post it, usually within 7–12 working days\./,'the timings moved below Pay');
+ const flow=between(source,'let focusTimer=0;','function readAddress(){');
+ assert.match(flow,/if\(next\)next\.focus\(\);else\{input\.blur\(\);\$\('#sb-paybtn'\)\.scrollIntoView\(/,'the keyboard key moves on, and after the last box Pay comes into view');
+ assert.match(flow,/if\(input===line1&&activeHit>=0&&!\$\('#sb-hits'\)\.hidden\)return;/,'Enter still picks a suggested address');
+ assert.match(flow,/if\(finePointer\)return;clearTimeout\(focusTimer\);/,'only on touch screens');assert.match(flow,/scrollTo\(\{top:Math\.max\(0,label\.getBoundingClientRect\(\)\.top\+scrollY-14\)/,'the box being typed in moves to the top');
+ assert.match(source,/const finderHint=\(\)=>\{line1\.placeholder=finderOn\?'Start typing, or your postcode':'House number and street';\};/);
+});
+
 test('saved book: the address finder says so when it is down, and keeps its suggestions above a phone keyboard',()=>{
  const finder=between(source,'async function searchAddress(text){','async function pickAddress(i){');
- assert.match(finder,/if\(!r\.ok\)\{if\(r\.status!==429\)finderOn=false;closeHits\(\);findNote\(r\.status===429\?'Too many searches\. Please type your address in\.':'Address search isn’t working right now\. Please type your address in\.'\);return;\}/);
+ assert.match(finder,/if\(!r\.ok\)\{if\(r\.status!==429\)\{finderOn=false;finderHint\(\);\}closeHits\(\);findNote\(r\.status===429\?'Too many searches\. Please type your address in\.':'Address search isn’t working right now\. Please type your address in\.'\);return;\}/);
  assert.match(finder,/findNote\(hits\.length\?'':'No match yet\. Keep typing, or type the address in yourself\.'\);/);
  assert.match(finder,/if\(hits\.length&&!finePointer\)line1\.scrollIntoView\(\{block:'start'/);
  assert.match(css,/#sb-line1\{scroll-margin-top:46px\}/);
