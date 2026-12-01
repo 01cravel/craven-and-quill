@@ -1309,9 +1309,44 @@ function renderPagesList(){
     li.querySelector('.page-num').textContent=`Page ${i+1}`;li.querySelector('p').textContent=state.storyDraft.spreads[i].text;
   });
   const cov=$('#pages-cover');if(cov&&state.characterImages[0]){const key=state.characterImages[0].slice(-40)+'|'+(state.storyDraft.title||'');if(cov.dataset.key!==key){cov.dataset.key=key;cov.replaceChildren(bookCoverFace());const lab=document.createElement('span');lab.className='pages-cover-label';lab.textContent='Front cover';cov.append(lab);}}
-  const busy=pageJobs.size>0&&drawn<3,status=$('#pages-status');
-  status.textContent=drawn===3?'All 3 pages are ready. Scroll down to read the story.':busy?`Painting page ${drawn+1} of 3. About a minute in all.`:drawn?`${drawn} of 3 pages ready.`:'Starting the painting now.';
+  const busy=pageJobs.size>0&&drawn<3,status=$('#pages-status');pagesRail();
+  status.textContent=drawn===3?'All 3 pages are ready.':busy?`Painting page ${drawn+1} of 3. About a minute in all.`:drawn?`${drawn} of 3 pages ready.`:'Starting the painting now.';
   status.classList.toggle('busy',busy);
+}
+// 1 Dec 2026 (Luke, on his phone): "the book should fit in the first fold with a bouncing arrow to scroll right to see
+// the other pages. Not scroll down." On phones the cover and the 3 pages are one book you swipe sideways: the cover, then
+// each page as an open book (picture left, words right), sized to fit above the bottom bar. Laptops keep the old layout.
+const phonePages=matchMedia('(max-width:780px)');
+function pagesRail(){
+  const cover=$('#pages-cover'),list=$('#pages-list');if(!cover||!list)return;
+  let wrap=$('#pages-wrap');
+  if(!wrap){
+    wrap=document.createElement('div');wrap.id='pages-wrap';wrap.className='pages-wrap';
+    const rail=document.createElement('div');rail.id='pages-rail';rail.className='pages-rail';
+    cover.before(wrap);rail.append(cover,list);
+    const arrow=document.createElement('button');arrow.type='button';arrow.id='pages-arrow';arrow.className='pages-arrow';arrow.setAttribute('aria-label','Next page');arrow.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+    const pos=document.createElement('p');pos.id='pages-pos';pos.className='pages-pos';pos.setAttribute('aria-live','polite');
+    wrap.append(rail,arrow,pos);
+    arrow.addEventListener('click',()=>rail.scrollBy({left:rail.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
+    let tick=0;rail.addEventListener('scroll',()=>{cancelAnimationFrame(tick);tick=requestAnimationFrame(railPlace);},{passive:true});
+    addEventListener('resize',sizePagesRail);phonePages.addEventListener?.('change',sizePagesRail);document.fonts?.ready?.then(sizePagesRail);
+  }
+  sizePagesRail();
+}
+function railPlace(){
+  const rail=$('#pages-rail');if(!rail)return;const n=1+$('#pages-list').children.length,i=Math.max(0,Math.min(n-1,Math.round(rail.scrollLeft/Math.max(1,rail.clientWidth))));
+  $('#pages-pos').textContent=i===0?'Front cover. Swipe to see the pages.':`Page ${i} of ${n-1}`;$('#pages-arrow').hidden=i>=n-1;$('#pages-arrow').classList.toggle('nudge',i===0);$('#pages-wrap').classList.toggle('at-cover',i===0);
+}
+function sizePagesRail(){
+  const wrap=$('#pages-wrap'),rail=$('#pages-rail');if(!wrap||!rail||$('#pages-state').hidden)return;
+  if(!phonePages.matches){wrap.style.removeProperty('--rail-h');$$('#pages-list .page-words p').forEach(p=>p.style.removeProperty('font-size'));return;}
+  const step=document.querySelector('.step[data-step="5"]'),bar=step.querySelector('.step-actions'),head=document.querySelector('header');
+  const rest=(head?head.getBoundingClientRect().bottom:72)+10,offset=rail.getBoundingClientRect().top-step.getBoundingClientRect().top;
+  const room=bar.getBoundingClientRect().top-(rest+offset)-34,wide=(rail.clientWidth-16)/1.414;
+  wrap.style.setProperty('--rail-h',Math.round(Math.max(190,Math.min(room,wide)))+'px');
+  // The words shrink until they fit their page.
+  $$('#pages-list .page-words').forEach(box=>{const p=box.querySelector('p');let size=15;p.style.fontSize=size+'px';while(size>9&&box.scrollHeight>box.clientHeight+1){size-=.5;p.style.fontSize=size+'px';}});
+  railPlace();
 }
 function updateMeet(){
   const ready=previewReady(),asked=pagesAsked();
@@ -1320,7 +1355,7 @@ function updateMeet(){
   $('#choose-book').hidden=ready&&!asked;$('#email-book').hidden=ready&&!asked;
   fillNames();
   if(ready&&!asked){const a=state.characterImages[0],b=state.characterImages[1];if($('#meet-image').getAttribute('src')!==a)$('#meet-image').src=a;$('#meet-image').alt=`${firstName()||'Their'} as a storybook character`;$('#meet-image-second').hidden=!b;if(b&&$('#meet-image-second').getAttribute('src')!==b)$('#meet-image-second').src=b;$('#meet-art').classList.toggle('two',Boolean(b));}
-  if(ready&&asked)renderPagesList();
+  if(ready&&asked){renderPagesList();requestAnimationFrame(sizePagesRail);}
 }
 $('#draw-pages').addEventListener('click',()=>{
   try{localStorage.setItem(pagesKey(),'1');}catch{state.pagesAskedNow=true;}

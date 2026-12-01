@@ -1581,3 +1581,37 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
  .meet-go{position:fixed;left:80px;right:16px;bottom:max(12px,env(safe-area-inset-bottom));z-index:36;width:auto;max-width:none;min-height:54px;margin:0;padding:0 18px}
  .meet-note{margin-top:0}
 }
+
+/* 1 Dec 2026 (Luke): on phones the cover and first 3 pages are one book in the first screen, swiped sideways. */
+.pages-arrow,.pages-pos{display:none}
+@media(max-width:780px){
+ .pages-title{font-size:1.5rem}
+ .pages-sub{margin:4px 0 0;font-size:.88rem;color:var(--muted)}
+ .pages-status{margin:4px 0 8px;font-size:.88rem}
+ .pages-wrap{position:relative;margin:0 -6px}
+ .pages-rail{display:flex;align-items:center;height:var(--rail-h,260px);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+ .pages-rail::-webkit-scrollbar{display:none}
+ .pages-rail .pages-list{display:contents}
+ .pages-rail>.pages-cover{flex:0 0 100%;max-width:none;height:100%;margin:0;display:grid;place-items:center;scroll-snap-align:center;scroll-snap-stop:always}
+ .pages-rail .pages-cover .pb3-cover{height:100%;width:auto;aspect-ratio:3/4}
+ .pages-rail .pages-cover-label{display:none}
+ .pages-rail .page-card{position:relative;flex:0 0 calc(100% - 16px);margin:0 8px;box-sizing:border-box;aspect-ratio:2000/1414;max-height:100%;display:grid;grid-template-columns:1fr 1fr;padding:5px;border-radius:7px;background:#17332c;box-shadow:0 16px 30px -18px rgba(23,51,44,.7);overflow:hidden;scroll-snap-align:center;scroll-snap-stop:always}
+ .pages-rail .page-card::after{content:"";position:absolute;top:5px;bottom:5px;left:calc(50% - 14px);width:28px;pointer-events:none;background:linear-gradient(90deg,rgba(23,40,34,0),rgba(23,40,34,.2) 46%,rgba(23,40,34,.34) 50%,rgba(23,40,34,.14) 56%,rgba(23,40,34,0))}
+ .pages-rail .page-pic,.pages-rail .page-pic[data-state="done"]{aspect-ratio:auto;min-height:0;height:100%;display:grid;place-items:center;border-radius:3px 0 0 3px;background:#f3efe6;overflow:hidden}
+ .pages-rail .page-pic[data-state="done"] img{width:100%;height:100%;max-height:none;object-fit:cover;object-position:center top}
+ .pages-rail .page-wait{font-size:.8rem;text-align:center;padding:0 8px}
+ .pages-rail .page-pic[data-state="failed"] span{padding:10px;font-size:.78rem}
+ .pages-rail .page-words{min-height:0;height:100%;box-sizing:border-box;padding:9% 9% 7% 11%;border-radius:0 3px 3px 0;background:#fffdf7;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+ .pages-rail .page-words p{margin:0;font:400 15px/1.42 Story,Georgia,serif;text-wrap:wrap}
+ .pages-rail .page-num{order:3;margin-top:6px;text-align:center;font-size:.62rem;font-weight:400}
+ .pages-rail .page-edit{order:2;align-self:flex-start;margin-top:6px;padding:2px 0;font-size:.72rem}
+ .pages-arrow{display:grid;place-items:center;position:absolute;right:10px;top:calc(var(--rail-h,260px)/2 - 22px);width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ink);box-shadow:0 6px 18px -6px rgba(23,51,44,.55);cursor:pointer}
+ .pages-arrow[hidden]{display:none}
+ .pages-arrow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+ .pages-arrow.nudge{animation:cq-nudge 1.1s ease-in-out infinite}
+ .pages-pos{display:block;margin:8px 0 0;text-align:center;font-size:.86rem;color:var(--muted)}
+ /* Beside the cover there is room for the arrow; on a page it would cover the words, so it drops to the line below. */
+ .pages-wrap:not(.at-cover) .pages-arrow{top:calc(var(--rail-h,260px) + 1px);right:14px;width:36px;height:36px;box-shadow:inset 0 0 0 1.5px var(--line,#d9d3c4)}
+}
+@keyframes cq-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(7px)}}
+@media (prefers-reduced-motion:reduce){.pages-arrow.nudge{animation:none}}
