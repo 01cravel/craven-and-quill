@@ -805,12 +805,14 @@ ${after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p
 export async function priceDropCandidates(env){
   await ensureCharTables(env);await env.DB.prepare(DROP_TABLE).run();
   const had=k=>`(CASE WHEN json_extract(x.state,'$.emails.${k}.sent') AND json_extract(x.state,'$.emails.${k}.at') IS NOT NULL THEN 1 ELSE 0 END)`;
+  // 1 Dec 2026: a book whose Order button was pressed but never paid for still counts (Luke pressed it on Blake's while
+  // testing, which dropped that family from the send). Re-pricing never touches a book with a payment page, so the price matches.
   const rows=(await db(env,`SELECT o.id,f.email,o.amount,o.state,f.episode_id,
       (SELECT (CASE WHEN v.stall_status IS NOT NULL THEN 1 ELSE 0 END)+(CASE WHEN v.nudge_status IS NOT NULL THEN 1 ELSE 0 END) FROM followup_v2 v WHERE v.email=f.email) AS v2,
       EXISTS (SELECT 1 FROM character_sends c WHERE c.email=f.email) AS chr,
       (SELECT COALESCE(SUM(${had('preview')}+${had('rescue')}),0) FROM customer_orders x WHERE lower(x.email)=f.email AND x.payment_status='unpaid') AS whole
     FROM customer_orders o JOIN followup_sequences f ON f.email=lower(o.email)
-    WHERE o.payment_status='unpaid' AND o.status='saved' AND o.session_id IS NULL AND json_extract(o.state,'$.repriced') IS NOT NULL AND f.consent_at IS NOT NULL
+    WHERE o.payment_status='unpaid' AND ((o.status='saved' AND o.session_id IS NULL) OR o.status='awaiting_payment') AND json_extract(o.state,'$.repriced') IS NOT NULL AND f.consent_at IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM customer_orders p WHERE lower(p.email)=f.email AND p.payment_status='paid')
     AND NOT EXISTS (SELECT 1 FROM price_drop_sends s WHERE s.email=f.email)

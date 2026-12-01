@@ -676,7 +676,10 @@ test('price-drop email: only re-priced saved books of consenting shoppers under 
   assert.ok(again.attachments[0].content.length<full,'the email carries the small copy');assert.equal(Buffer.from(again.attachments[0].content,'base64').subarray(-10).toString(),'small copy');assert.equal(again.attachments[0].filename,'character.jpg');}
  r=await (await call({confirm:true,to:'customers'})).json();assert.equal(r.accepted,1);assert.deepEqual(r.sent,[{email:'gran@family.co.uk',accepted:true}]);assert.deepEqual(sent[1].to,['gran@family.co.uk']);assert.equal(sent[1].subject,'£9 off Jamie’s book, in time for Christmas');assert.doesNotMatch(sent[1].html,/test=1/);assert.match(sent[1].html,/utm_content=price_drop#key=/);assert.equal(sent[1].from,'Luke at Craven & Quill <books@example.test>');
  assert.equal(env.DB.sqlite.prepare("SELECT status FROM price_drop_sends WHERE email='gran@family.co.uk'").get().status,'accepted');assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM order_audit WHERE kind='price_drop_email' AND order_id=?").get(A).n,1);
- r=await (await call({confirm:true,to:'customers'})).json();assert.equal(r.candidates,0);assert.equal(sent.length,2,'never sent twice');});
+ r=await (await call({confirm:true,to:'customers'})).json();assert.equal(r.candidates,0);assert.equal(sent.length,2,'never sent twice');
+ // A book whose Order button was pressed but never paid for still qualifies (1 Dec 2026: Luke pressed it on Blake's while testing).
+ {const E=copy();prep(E,'pressed@family.co.uk');env.DB.sqlite.prepare("UPDATE customer_orders SET status='awaiting_payment',session_id='pi_pressed' WHERE id=?").run(E);
+  list=await (await call(null)).json();assert.deepEqual(list.candidates.map(c=>c.email),['pressed@family.co.uk']);}});
 
 // 1 Dec 2026 (Luke): the saved-book page became three phone screens: the book, A4 or A5, delivery and pay.
 test('saved-book page: checkout keeps the delivery address and the size before any payment page opens',async()=>{

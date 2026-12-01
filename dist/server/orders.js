@@ -53593,7 +53593,7 @@ async function priceDropCandidates(env2) {
       EXISTS (SELECT 1 FROM character_sends c WHERE c.email=f.email) AS chr,
       (SELECT COALESCE(SUM(${had("preview")}+${had("rescue")}),0) FROM customer_orders x WHERE lower(x.email)=f.email AND x.payment_status='unpaid') AS whole
     FROM customer_orders o JOIN followup_sequences f ON f.email=lower(o.email)
-    WHERE o.payment_status='unpaid' AND o.status='saved' AND o.session_id IS NULL AND json_extract(o.state,'$.repriced') IS NOT NULL AND f.consent_at IS NOT NULL
+    WHERE o.payment_status='unpaid' AND ((o.status='saved' AND o.session_id IS NULL) OR o.status='awaiting_payment') AND json_extract(o.state,'$.repriced') IS NOT NULL AND f.consent_at IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM customer_orders p WHERE lower(p.email)=f.email AND p.payment_status='paid')
     AND NOT EXISTS (SELECT 1 FROM price_drop_sends s WHERE s.email=f.email)
