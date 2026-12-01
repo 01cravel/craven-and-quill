@@ -55027,6 +55027,17 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       await audit(env2, id, "checkout_reopened", actor, { failed });
       return reply(publicOrder(await save(env2, o, o.data, "saved"), true));
     }
+    if (action === "correct-email") {
+      const to = String(b.email || "").trim().toLowerCase();
+      requireThat(b.confirm === true && to.length < 200 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to), "Enter the corrected email address.");
+      requireThat(o.payment_status === "unpaid", "Only an unpaid book can have its email corrected here.", 409);
+      const from = String(o.email || "").toLowerCase();
+      requireThat(from !== to, "That is already the address on this book.");
+      await q(env2, "UPDATE customer_orders SET email=?1,updated_at=?2 WHERE id=?3", to, now2(), id).run();
+      await q(env2, "UPDATE followup_sequences SET email=?1 WHERE email=?2 AND NOT EXISTS (SELECT 1 FROM followup_sequences x WHERE x.email=?1)", to, from).run();
+      await audit(env2, id, "email_corrected", actor, { from, to });
+      return reply({ ok: true, email: to });
+    }
     if (action === "rescue-email") {
       requireThat(b.confirm === true && ["owner", "customer"].includes(b.to), "Choose who receives this email.");
       requireThat(o.payment_status === "unpaid" && ["saved", "awaiting_payment"].includes(o.status) && o.data.prebuilt && o.data.art.cover && o.data.art.scenes[0], "Draw the book before sending this email.", 409);

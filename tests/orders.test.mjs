@@ -679,7 +679,13 @@ test('price-drop email: only re-priced saved books of consenting shoppers under 
  r=await (await call({confirm:true,to:'customers'})).json();assert.equal(r.candidates,0);assert.equal(sent.length,2,'never sent twice');
  // A book whose Order button was pressed but never paid for still qualifies (1 Dec 2026: Luke pressed it on Blake's while testing).
  {const E=copy();prep(E,'pressed@family.co.uk');env.DB.sqlite.prepare("UPDATE customer_orders SET status='awaiting_payment',session_id='pi_pressed' WHERE id=?").run(E);
-  list=await (await call(null)).json();assert.deepEqual(list.candidates.map(c=>c.email),['pressed@family.co.uk']);}});
+  list=await (await call(null)).json();assert.deepEqual(list.candidates.map(c=>c.email),['pressed@family.co.uk']);}
+ // A mistyped address can be corrected by the owner; that shopper can then be sent the email at the right address.
+ {const before=await state(env,A);assert.equal((await request(env,'/'+A+'/correct-email',{revision:before.revision,confirm:true,email:'gran@famly.co.uk'})).status,403,'owner only');
+  assert.equal((await request(env,'/'+A+'/correct-email',{revision:before.revision,confirm:true,email:'not an email'},{admin:true})).status,400);
+  const fixed=await request(env,'/'+A+'/correct-email',{revision:before.revision,confirm:true,email:' Gran@Family.com '},{admin:true});assert.equal(fixed.status,200);
+  assert.equal(env.DB.sqlite.prepare('SELECT email FROM customer_orders WHERE id=?').get(A).email,'gran@family.com');assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM followup_sequences WHERE email='gran@family.com'").get().n,1);
+  list=await (await call(null)).json();assert.ok(list.candidates.some(c=>c.email==='gran@family.com'),'the corrected address can be sent the email');}});
 
 // 1 Dec 2026 (Luke): the saved-book page became three phone screens: the book, A4 or A5, delivery and pay.
 test('saved-book page: checkout keeps the delivery address and the size before any payment page opens',async()=>{
