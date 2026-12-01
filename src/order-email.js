@@ -17,11 +17,11 @@ function copy(o,kind){
   const f=facts(o);
   if(kind==='receipt')return {
     subject:`Payment received, we’re making ${f.poss} book`,
-    preheader:`Payment received. Your proof arrives within 7 days.`,
+    preheader:`Payment received. Your proof arrives within 2 days.`,
     kicker:'Order confirmed',heading:`We’re making ${f.poss} book now.`,
     intro:[`Thank you. Your payment is in and our team has started on ${f.title?`<i>${esc(f.title)}</i>`:'their story'}. We can’t wait for ${esc(f.them)} to see it.`],
     introText:[`Thank you. Your payment is in and our team has started on ${f.title||'their story'}. We can’t wait for ${f.them} to see it.`],
-    steps:[['Now',`We draw ${f.them} into every page.`],['Within 7 days','We email you the finished proof to check.'],['Then 7–12 working days',`Printed and posted${f.to?' to '+f.to:''}.`]],
+    steps:[['Now',`We draw ${f.them} into every page.`],['Within 2 days','We email you the finished proof to check.'],['Then 7–12 working days',`Printed and posted${f.to?' to '+f.to:''}.`]],
     note:'Nothing prints until you’ve approved the proof.',button:'See your order'};
   // Owner wording, 19 Nov 2026: short and warm. Greet by the delivery name's first name, one button, change by reply, else we post it.
   if(kind==='proof'){const first=String((o.data||{}).recipient?.name||'').trim().split(/\s+/)[0]||'',hi=first?`Hi ${first},`:'Hello,',book=f.name?f.poss+' book':'Your book';

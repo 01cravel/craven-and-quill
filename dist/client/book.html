@@ -158,11 +158,14 @@ let cat=null;const money=p=>'£'+(p/100).toFixed(2);
 async function buyControls(){$('bar').hidden=false;$('approve').hidden=true;$('buy').hidden=false;const g=order.discount?.ownerGift?order.discount:null,size=order.size==='a5'?'a5':'a4',who=order.names?poss(order.names)+' book':'this book';$('buyOne').textContent='Order '+who;
   $('barText').textContent=(g?(g.percent?g.percent+'%':money(g.amountPence))+' off already taken off. ':'')+'A hardback, printed in the UK, delivery included.';
   try{cat=await fetch('/api/orders/catalog').then(r=>r.json());const p=cat.products.find(x=>x.id===size);if(p){const full=(order.fullPrice?p.regularPricePence:p.pricePence)+cat.shippingPence,off=g?(g.offBySize?.[size]??g.amountPence):0;$('buyOne').textContent='Order '+who+', '+money(full-off);if(off){const was=document.createElement('s');was.textContent=money(full);$('barText').replaceChildren(was,' Now '+money(full-off)+' with '+(g.percent?g.percent+'%':money(off))+' off. A hardback, printed in the UK, delivery included.');}}}catch{}}
-async function buy(size){// 26 Nov: the buy button works on the owner test copy too, so Luke can test the real payment page.
+// 1 Dec 2026: this button used to open the payment page directly, so a sale arrived with no delivery address and no
+// choice of size. It now hands over to the saved-book page at its sizes screen: A4 or A5, then delivery and pay.
+// (26 Nov: it works on the owner test copy too, so Luke can test the real payment page.)
+async function buy(size){
   if(!testCopy)api('/viewed',{token:key,buy:true}).catch(()=>{});
-  $('buyOne').disabled=true;$('barText').textContent='Opening the secure payment page…';
-  try{await api('/session',{revision:order.revision,token:key}).catch(()=>{});order=await api('');const d=await api('/checkout',{revision:order.revision,size});location.href=d.url;}
-  catch(e){$('barText').textContent=e.message;$('buyOne').disabled=false;}}
+  $('buyOne').disabled=true;
+  location.href='/order.html?id='+encodeURIComponent(id)+'&step=options'+(testCopy?'&test=1':'')+'#key='+key;}
+addEventListener('pageshow',e=>{if(e.persisted)$('buyOne').disabled=false;});
 $('buyOne').onclick=()=>buy(order.size==='a5'?'a5':'a4');
 function controls(){if(order.paymentStatus==='unpaid'&&order.previewBook)return buyControls();
   if(order.paymentStatus==='unpaid'){$('bar').hidden=true;return;}

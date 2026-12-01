@@ -667,3 +667,67 @@ test('price-drop email: only re-priced saved books of consenting shoppers under 
  r=await (await call({confirm:true,to:'customers'})).json();assert.equal(r.accepted,1);assert.deepEqual(r.sent,[{email:'gran@family.co.uk',accepted:true}]);assert.deepEqual(sent[1].to,['gran@family.co.uk']);assert.equal(sent[1].subject,'£9 off Jamie’s book, in time for Christmas');assert.equal(sent[1].from,'Luke at Craven & Quill <books@example.test>');
  assert.equal(env.DB.sqlite.prepare("SELECT status FROM price_drop_sends WHERE email='gran@family.co.uk'").get().status,'accepted');assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM order_audit WHERE kind='price_drop_email' AND order_id=?").get(A).n,1);
  r=await (await call({confirm:true,to:'customers'})).json();assert.equal(r.candidates,0);assert.equal(sent.length,2,'never sent twice');});
+
+// 1 Dec 2026 (Luke): the saved-book page became three phone screens: the book, A4 or A5, delivery and pay.
+test('saved-book page: checkout keeps the delivery address and the size before any payment page opens',async()=>{
+ const env=environment(),{id}=await create(env,'a5');ziinaConnected(env);const total=size=>PRODUCTS[size].pricePence+399;
+ // A book we made for the shopper (from their draft or character) is saved with no delivery address.
+ {const row=await state(env,id);row.data.recipient={name:'',address:{line1:'',line2:'',townOrCity:'',stateOrCounty:'',postalOrZipCode:'',countryCode:'GB'}};env.DB.sqlite.prepare('UPDATE customer_orders SET state=? WHERE id=?').run(JSON.stringify(row.data),id);}
+ let made=0,asked=0;
+ env.fetch=async(url,init)=>{if(url.includes('/payment_intent')&&init?.method==='POST'){made++;asked=JSON.parse(init.body).amount;return Response.json({...intent(env,asked),id:'ziina-intent-'+made});}return Response.json({...intent(env,asked),id:'ziina-intent-'+made});};
+ let o=await state(env,id);
+ // An incomplete address stops everything: nothing is kept and no payment page is made.
+ let r=await request(env,'/'+id+'/checkout',{revision:o.revision,size:'a4',recipient:{name:'Gran',address:{line1:'4 Mill Lane',townOrCity:'Leeds',postalOrZipCode:'nonsense'}}});
+ assert.equal(r.status,400);assert.equal(made,0);o=await state(env,id);assert.equal(o.data.recipient.name,'');assert.equal(o.size,'a5');assert.equal(o.status,'saved');
+ // A full address and the other size: both are kept, then the payment page is made for that size's price.
+ r=await request(env,'/'+id+'/checkout',{revision:o.revision,size:'a4',recipient:{name:' Gran Smith ',address:{line1:'4 Mill Lane',line2:'Flat 2',townOrCity:'Leeds',stateOrCounty:'West Yorkshire',postalOrZipCode:'ls1 4ab',countryCode:'GB'}}});
+ assert.equal(r.status,200,JSON.stringify(await r.clone().json()));assert.match((await r.json()).url,/pay\.ziina\.com/);assert.equal(made,1);
+ o=await state(env,id);assert.deepEqual(o.data.recipient,{name:'Gran Smith',address:{line1:'4 Mill Lane',line2:'Flat 2',townOrCity:'Leeds',stateOrCounty:'West Yorkshire',postalOrZipCode:'LS1 4AB',countryCode:'GB'}});
+ assert.equal(o.size,'a4');assert.equal(o.amount,total('a4'));assert.equal(asked,total('a4'));assert.equal(o.status,'awaiting_payment');
+ const kinds=()=>env.DB.sqlite.prepare('SELECT kind,actor FROM order_audit WHERE order_id=?').all(id).map(x=>x.kind+':'+x.actor);
+ assert.ok(kinds().includes('delivery_added:customer'));assert.ok(kinds().includes('size_changed:customer'));
+ // Back from the payment page with a corrected address: it is kept and the open payment page is reused.
+ r=await request(env,'/'+id+'/checkout',{revision:o.revision,size:'a4',recipient:{name:'Gran Smith',address:{line1:'6 Mill Lane',townOrCity:'Leeds',postalOrZipCode:'LS1 4AB'}}});
+ assert.equal(r.status,200);assert.equal(made,1,'the open payment page is reused');o=await state(env,id);assert.equal(o.data.recipient.address.line1,'6 Mill Lane');
+ // Outside the UK is refused, and a paid book keeps the address it was paid with.
+ assert.equal((await request(env,'/'+id+'/checkout',{revision:o.revision,recipient:{name:'Gran',address:{line1:'1 Rue Verte',townOrCity:'Paris',postalOrZipCode:'LS1 4AB',countryCode:'FR'}}})).status,400);
+ await paid(env,id);o=await state(env,id);assert.equal((await request(env,'/'+id+'/checkout',{revision:o.revision,recipient:{name:'Gran',address:{line1:'9 New Road',townOrCity:'Leeds',postalOrZipCode:'LS1 4AB'}}})).status,409);
+ assert.equal((await state(env,id)).data.recipient.address.line1,'6 Mill Lane');
+});
+test('saved-book page: the cover can be asked for by name, and it is the printed front cover once the phone pages exist',async()=>{
+ const env=environment(),{id}=await create(env);connected(env);env.OPENAI_API_KEY='sk-test';
+ const bytesOf=async r=>Buffer.from(await r.arrayBuffer()),stored=key=>Buffer.from(env.objects.get(`orders/${id}/${key}`).bytes);
+ assert.equal((await request(env,'/'+id+'/file?peek=cover')).status,404,'no pictures yet');
+ env.fetch=async()=>Response.json({data:[{b64_json:jpeg.toString('base64')}],usage:{total_tokens:1}});
+ let o;for(const page of ['cover',0,1,2,3,4,5,6,7,8,9,'back']){o=await state(env,id);assert.equal((await request(env,'/'+id+'/prebuild',{revision:o.revision,page,confirm:true},{admin:true})).status,200,'draw '+page);}
+ // Drawn early: the cover picture by name, for a short time only in the phone's own cache.
+ o=await state(env,id);let r=await request(env,'/'+id+'/file?peek=cover');assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'private, max-age=600');assert.deepEqual(await bytesOf(r),stored(o.data.art.cover));
+ assert.equal((await request(env,'/'+id+'/file?peek=cover',null,{auth:false})).status,404,'never without the private key');
+ // Phone pages made from the preview book: the same name now gives the real printed front cover.
+ assert.equal((await request(env,'/'+id+'/preview-book',{revision:o.revision},{admin:true})).status,200);o=await state(env,id);const hash=o.data.preview.hash;
+ for(let page=0;page<BOOK.pdfPages;page++){o=await state(env,id);const image='data:image/jpeg;base64,'+Buffer.concat([jpeg.subarray(0,2000),Buffer.from([page])]).toString('base64');assert.equal((await request(env,'/'+id+'/proof-web',{revision:o.revision,hash,page,total:BOOK.pdfPages,image},{admin:true})).status,200);}
+ const pub=await (await request(env,'/'+id)).json();assert.equal(pub.bookPages.length,24);
+ r=await request(env,'/'+id+'/file?peek=cover');assert.equal(r.status,200);assert.deepEqual(await bytesOf(r),stored(pub.bookPages[0]));
+ // The pages themselves stay in the phone's own cache for a week, so a second look is instant.
+ r=await request(env,'/'+id+'/file?file='+pub.bookPages[4]);assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'private, max-age=604800, immutable');
+ await paid(env,id);assert.equal((await request(env,'/'+id+'/file?peek=cover')).status,404,'a paid book has no cover by name');
+});
+test('saved-book page: the sizes and delivery steps are logged quietly, and the owner looking is never logged',async()=>{
+ const env=environment(),{id}=await create(env);connected(env);const mails=[];env.fetch=async(url,init)=>{if(url.includes('api.resend.com')){mails.push(JSON.parse(init.body));return Response.json({id:'m'});}throw new Error('unexpected request '+url);};
+ const kinds=()=>env.DB.sqlite.prepare("SELECT kind FROM order_audit WHERE order_id=? AND kind LIKE 'customer_%'").all(id).map(x=>x.kind).sort();
+ for(const step of ['options','delivery','options'])assert.equal((await request(env,'/'+id+'/viewed',{token,step})).status,200);
+ assert.deepEqual(kinds(),['customer_reached_delivery','customer_saw_options']);assert.equal(mails.length,0,'quiet steps send no email');
+ assert.equal((await request(env,'/'+id+'/viewed',{token})).status,200);assert.equal(mails.length,1);assert.match(mails[0].subject,/just opened their book/);
+ assert.equal((await request(env,'/'+id+'/viewed',{token,buy:true},{admin:true})).status,200);assert.ok(!kinds().includes('customer_tapped_buy'),'the owner trying the Pay button is not logged');assert.equal(mails.length,1);
+ assert.equal((await request(env,'/'+id+'/viewed',{token:'wrong',step:'options'})).status,404);
+});
+test('saved-book page: a re-priced book says what it cost before, only while it is still that size',async()=>{
+ const env=environment(),{id}=await create(env,'a4');ziinaConnected(env);const was=PRODUCTS.a4.regularPricePence+399,now=PRODUCTS.a4.pricePence+399;
+ {const row=await state(env,id);row.data.fullPrice=true;env.DB.sqlite.prepare('UPDATE customer_orders SET state=?,amount=? WHERE id=?').run(JSON.stringify(row.data),was,id);}
+ assert.equal((await (await request(env,'/'+id)).json()).priceWas,undefined);
+ assert.equal((await request(env,'/admin/reprice-saved',{confirm:true,dryRun:false},{admin:true})).status,200);
+ let pub=await (await request(env,'/'+id)).json();assert.equal(pub.amount,now);assert.equal(pub.priceWas,was);
+ env.fetch=async(url,init)=>Response.json({...intent(env,init?.body?JSON.parse(init.body).amount:0),id:'ziina-1'});
+ const o=await state(env,id);assert.equal((await request(env,'/'+id+'/checkout',{revision:o.revision,size:'a5'})).status,200);
+ pub=await (await request(env,'/'+id)).json();assert.equal(pub.size,'a5');assert.equal(pub.priceWas,undefined,'no old price is claimed for a size the book was never priced at');
+});

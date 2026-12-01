@@ -4318,7 +4318,7 @@ var PRODUCTS = {
 var OWNER_TEST = { codeHash: "4494c8d03100dff3c9560ca54ada85bc13cacb7852092bb59fbc8166b0578cdb", email: "cravenluke@gmail.com", pricePence: 200, expiresAt: "2026-12-01T00:00:00Z" };
 var BOOK = { pdfPages: 24, interiorPages: 22, spreads: 10, paper: "200gsm gloss", cover: "Matte hardback", safeMm: 10 };
 function catalogue(enabled = false) {
-  return { version: CATALOG_VERSION, products: Object.values(PRODUCTS).map(({ estimatedSupplierPence, ...p }) => p), book: BOOK, currency: "GBP", shippingPence: SHIPPING_PENCE, country: "GB", includes: ["Human print review"], offerEndsAt: "2026-12-01T23:59:59Z", checkoutEnabled: enabled, proofPreparationDays: 7, delivery: "First complete illustrated proof within 7 calendar days of payment. Usually 7\u201312 working days after final proof approval. An estimate, not a guaranteed arrival date." };
+  return { version: CATALOG_VERSION, products: Object.values(PRODUCTS).map(({ estimatedSupplierPence, ...p }) => p), book: BOOK, currency: "GBP", shippingPence: SHIPPING_PENCE, country: "GB", includes: ["Human print review"], offerEndsAt: "2026-12-01T23:59:59Z", checkoutEnabled: enabled, proofPreparationDays: 2, delivery: "First complete illustrated proof within 2 days of payment. Usually 7\u201312 working days after final proof approval. An estimate, not a guaranteed arrival date." };
 }
 var OrderError = class extends Error {
   constructor(message2, status = 400) {
@@ -4504,12 +4504,12 @@ function copy(o, kind) {
   const f = facts(o);
   if (kind === "receipt") return {
     subject: `Payment received, we\u2019re making ${f.poss} book`,
-    preheader: `Payment received. Your proof arrives within 7 days.`,
+    preheader: `Payment received. Your proof arrives within 2 days.`,
     kicker: "Order confirmed",
     heading: `We\u2019re making ${f.poss} book now.`,
     intro: [`Thank you. Your payment is in and our team has started on ${f.title ? `<i>${esc(f.title)}</i>` : "their story"}. We can\u2019t wait for ${esc(f.them)} to see it.`],
     introText: [`Thank you. Your payment is in and our team has started on ${f.title || "their story"}. We can\u2019t wait for ${f.them} to see it.`],
-    steps: [["Now", `We draw ${f.them} into every page.`], ["Within 7 days", "We email you the finished proof to check."], ["Then 7\u201312 working days", `Printed and posted${f.to ? " to " + f.to : ""}.`]],
+    steps: [["Now", `We draw ${f.them} into every page.`], ["Within 2 days", "We email you the finished proof to check."], ["Then 7\u201312 working days", `Printed and posted${f.to ? " to " + f.to : ""}.`]],
     note: "Nothing prints until you\u2019ve approved the proof.",
     button: "See your order"
   };
@@ -53957,7 +53957,7 @@ async function olderCharacters(env2, only = null) {
 }
 function publicOrder(o, isAdmin = false) {
   const d = o.data;
-  return { id: o.id, size: o.size, label: PRODUCTS[o.size].label, amount: o.amount, fullPrice: !!d.fullPrice, currency: "GBP", status: o.status, paymentStatus: o.payment_status, paymentMode: o.payment_mode, paymentProvider: d.payment?.provider || "stripe", revision: o.revision, createdAt: o.created_at, story: d.story, names: d.names, recipient: d.recipient, dedication: d.dedication, senderName: d.senderName || "", proof: d.proof ? { version: d.proof.version, preflight: d.proof.preflight, hash: d.proof.hash } : null, bookPages: shownBook(o) && d.proofWeb?.hash === shownBook(o).hash && d.proofWeb.pages.every(Boolean) ? d.proofWeb.pages : null, previewBook: !d.proof && o.payment_status === "unpaid" && d.preview ? { hash: d.preview.hash, createdAt: d.preview.createdAt } : null, contentVersion: d.contentVersion || 1, customerApproved: !!d.customerApproved, customerApprovedByOwner: isAdmin && d.customerApproved?.byOwner ? d.customerApproved.reason || "yes" : void 0, supplierId: d.supplierId || null, supplierStatus: d.supplierStatus || null, supplierError: isAdmin ? d.supplierError || null : void 0, shipments: d.shipments || [], emailStatus: d.emailStatus || null, holdReason: d.holdReason || null, discount: discountView(d), peek: d.prebuilt && o.payment_status === "unpaid" ? { cover: d.peekWeb?.cover || d.art.cover || null, scenes: d.art.scenes.map((x, i4) => d.peekWeb?.scenes?.[i4] || x || null) } : null, ...isAdmin ? { wishes: d.wishes || null, previewId: d.previewId || null, email: o.email, art: d.art, characters: d.characters, quote: d.quote, adminApproved: d.adminApproved, history: d.history || [], refund: d.refund || null, artAttempts: d.artAttempts || 0, artBudget: d.artBudget || 22, storyRewriteAttempts: d.storyRewriteAttempts || 0, generationError: d.generationError || null, discount: discountView(d), autoGeneration: d.autoGeneration || null, peekWeb: d.peekWeb || null, emailHistory: d.emails || {}, release: d.release || null } : {} };
+  return { id: o.id, size: o.size, label: PRODUCTS[o.size].label, amount: o.amount, fullPrice: !!d.fullPrice, currency: "GBP", status: o.status, paymentStatus: o.payment_status, paymentMode: o.payment_mode, paymentProvider: d.payment?.provider || "stripe", revision: o.revision, createdAt: o.created_at, story: d.story, names: d.names, recipient: d.recipient, dedication: d.dedication, senderName: d.senderName || "", proof: d.proof ? { version: d.proof.version, preflight: d.proof.preflight, hash: d.proof.hash } : null, bookPages: shownBook(o) && d.proofWeb?.hash === shownBook(o).hash && d.proofWeb.pages.every(Boolean) ? d.proofWeb.pages : null, previewBook: !d.proof && o.payment_status === "unpaid" && d.preview ? { hash: d.preview.hash, createdAt: d.preview.createdAt } : null, contentVersion: d.contentVersion || 1, customerApproved: !!d.customerApproved, customerApprovedByOwner: isAdmin && d.customerApproved?.byOwner ? d.customerApproved.reason || "yes" : void 0, supplierId: d.supplierId || null, supplierStatus: d.supplierStatus || null, supplierError: isAdmin ? d.supplierError || null : void 0, shipments: d.shipments || [], emailStatus: d.emailStatus || null, holdReason: d.holdReason || null, discount: discountView(d), priceWas: o.payment_status === "unpaid" && d.repriced?.length && d.repriced.at(-1).to === o.amount && d.repriced.at(-1).from > o.amount ? d.repriced.at(-1).from : void 0, peek: d.prebuilt && o.payment_status === "unpaid" ? { cover: d.peekWeb?.cover || d.art.cover || null, scenes: d.art.scenes.map((x, i4) => d.peekWeb?.scenes?.[i4] || x || null) } : null, ...isAdmin ? { wishes: d.wishes || null, previewId: d.previewId || null, email: o.email, art: d.art, characters: d.characters, quote: d.quote, adminApproved: d.adminApproved, history: d.history || [], refund: d.refund || null, artAttempts: d.artAttempts || 0, artBudget: d.artBudget || 22, storyRewriteAttempts: d.storyRewriteAttempts || 0, generationError: d.generationError || null, discount: discountView(d), autoGeneration: d.autoGeneration || null, peekWeb: d.peekWeb || null, emailHistory: d.emails || {}, release: d.release || null } : {} };
 }
 var editable = (o) => o.payment_status === "paid" && ["awaiting_review", "building", "proof_ready", "awaiting_approval"].includes(o.status);
 function archiveContent(o, kind, actor) {
@@ -54812,12 +54812,13 @@ You can stop offer emails here: ${unsubscribe}`;
     if (action === "viewed" && req.method === "POST") {
       const b2 = await input(req);
       requireThat(equal(await sha(b2.token || ""), o.token_hash), "Order not found.", 404);
-      if (o.payment_status !== "unpaid") return reply({ ok: true });
-      const kind = b2.buy ? "customer_tapped_buy" : "customer_opened_book";
+      if (o.payment_status !== "unpaid" || isAdmin) return reply({ ok: true });
+      const quiet = { options: "customer_saw_options", delivery: "customer_reached_delivery" }[b2.step];
+      const kind = quiet || (b2.buy ? "customer_tapped_buy" : "customer_opened_book");
       const recent = await q(env2, "SELECT 1 FROM order_audit WHERE order_id=?1 AND kind=?2 AND created_at>?3 LIMIT 1", id, kind, new Date(Date.now() - 30 * 6e4).toISOString()).first();
       if (recent) return reply({ ok: true });
       await audit(env2, id, kind, "customer");
-      if (env2.RESEND_API_KEY && env2.ORDER_EMAIL_FROM) {
+      if (!quiet && env2.RESEND_API_KEY && env2.ORDER_EMAIL_FROM) {
         const who = safeText(o.data.names, 80) || "A shopper", what = b2.buy ? "tapped Order on" : "just opened";
         try {
           await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `${id}:${kind}:${Math.floor(Date.now() / 18e5)}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, to: ["cravenluke@gmail.com"], subject: `${who}: ${o.email} ${what} their book`, text: `${o.email} ${what} ${who}'s book.
@@ -54845,12 +54846,15 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       return new Response(render.bytes, { headers: { "Content-Type": "application/pdf", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": `inline; filename="${String(o.data.names || "book").replace(/[^A-Za-z0-9 -]/g, "").slice(0, 30)}-book.pdf"` } });
     }
     if (action === "file" && req.method === "GET") {
-      const shown = shownBook(o), key2 = shown && url.searchParams.get("proof") === shown.hash ? shown.key : url.searchParams.get("file");
+      const shown = shownBook(o);
+      const webPages = shown && o.data.proofWeb?.hash === shown.hash ? o.data.proofWeb.pages : [], whole = webPages.length > 0 && webPages.every(Boolean);
+      const named = url.searchParams.get("peek") === "cover" && o.payment_status === "unpaid" ? whole && webPages[0] || (o.data.prebuilt ? o.data.peekWeb?.cover || o.data.art.cover : null) : null;
+      const key2 = named || (shown && url.searchParams.get("proof") === shown.hash ? shown.key : url.searchParams.get("file"));
       const permitted = [shown?.key, ...shown && o.data.proofWeb?.hash === shown.hash ? o.data.proofWeb.pages : [], ...o.data.prebuilt && o.payment_status === "unpaid" ? [o.data.peekWeb?.cover || o.data.art.cover, ...o.data.art.scenes.map((x, i4) => o.data.peekWeb?.scenes?.[i4] || x)] : [], ...isAdmin ? [...o.data.characters, ...o.data.art.scenes, o.data.art.cover, o.data.art.back, o.data.spine?.key] : []];
       requireThat(permitted.filter(Boolean).includes(key2), "File not found.", 404);
       const a = await assetRead(env2, o, key2);
-      const peekKey = o.data.prebuilt && a.type === "image/jpeg" && [o.data.art.cover, ...o.data.art.scenes, o.data.peekWeb?.cover, ...o.data.peekWeb?.scenes || []].includes(key2);
-      return new Response(a.bytes, { headers: { "Content-Type": a.type, "Cache-Control": peekKey ? "private, max-age=604800, immutable" : "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "Content-Disposition": a.type === "application/pdf" ? 'inline; filename="craven-quill-proof.pdf"' : "inline" } });
+      const peekKey = a.type === "image/jpeg" && (o.data.prebuilt && [o.data.art.cover, ...o.data.art.scenes, o.data.peekWeb?.cover, ...o.data.peekWeb?.scenes || []].includes(key2) || o.payment_status === "unpaid" && webPages.includes(key2));
+      return new Response(a.bytes, { headers: { "Content-Type": a.type, "Cache-Control": named ? "private, max-age=600" : peekKey ? "private, max-age=604800, immutable" : "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "Content-Disposition": a.type === "application/pdf" ? 'inline; filename="craven-quill-proof.pdf"' : "inline" } });
     }
     if (action === "upload-proof" && req.method === "POST") {
       requireThat(isAdmin, "Owner access required.", 403);
@@ -54940,6 +54944,14 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       const changed = await q(env2, "UPDATE customer_orders SET amount=?1,state=?2,revision=revision+1,updated_at=?3 WHERE id=?4 AND revision=?5 AND payment_status='unpaid' AND session_id IS NULL RETURNING id", orderTotal(o.size, !!o.data.fullPrice), JSON.stringify(o.data), now2(), id, o.revision).first();
       requireThat(changed, "This order changed. Reload before checkout.", 409);
       throw new OrderError("The offer expired. Your book is saved at the current price. Reload before checkout.", 409);
+    }
+    if (action === "checkout" && b.recipient !== void 0) {
+      requireThat(o.payment_status === "unpaid" && ["saved", "awaiting_payment"].includes(o.status), "This book is already paid or on hold.", 409);
+      o.data.recipient = recipient(b.recipient);
+      const kept = await q(env2, "UPDATE customer_orders SET state=?1,revision=revision+1,updated_at=?2 WHERE id=?3 AND revision=?4 AND payment_status='unpaid' RETURNING id", JSON.stringify(o.data), now2(), id, o.revision).first();
+      requireThat(kept, "This order changed. Reload before checkout.", 409);
+      await audit(env2, id, "delivery_added", isAdmin ? "owner" : "customer", { town: o.data.recipient.address.townOrCity });
+      o = await get(env2, id);
     }
     if (action === "checkout" && b.size && b.size !== o.size) {
       requireThat(PRODUCTS[b.size], "Choose A4 or A5.");
