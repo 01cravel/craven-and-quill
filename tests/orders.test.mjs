@@ -691,7 +691,15 @@ test('price-drop email: only re-priced saved books of consenting shoppers under 
   r=await (await call({confirm:true,to:'customers',only:['gran@family.com']})).json();assert.equal(r.candidates,0);
   assert.equal((await call({confirm:true,to:'customers',retryRefused:true})).status,400);
   const keys=[];const old=env.fetch;env.fetch=async(url,opts)=>{keys.push(opts.headers['Idempotency-Key']);return old(url,opts);};
-  r=await (await call({confirm:true,to:'customers',only:['gran@family.com'],retryRefused:true})).json();assert.equal(r.accepted,1);assert.match(keys[0],/gran@family\.com$/);});
+  r=await (await call({confirm:true,to:'customers',only:['gran@family.com'],retryRefused:true})).json();assert.equal(r.accepted,1);assert.match(keys[0],/gran@family\.com$/);
+ // A short personal note from the owner to one book's customer, from the shop's own address; a test goes to the owner.
+ {const before=await state(env,A);const sentNotes=[];env.fetch=async(url,opts)=>{sentNotes.push(JSON.parse(opts.body));return Response.json({id:'note_'+sentNotes.length});};
+  assert.equal((await request(env,'/'+A+'/customer-note',{revision:before.revision,confirm:true,to:'customer',subject:'Hello',message:'Thank you for your order.'})).status,403,'owner only');
+  assert.equal((await request(env,'/'+A+'/customer-note',{revision:before.revision,confirm:true,to:'customer',subject:'',message:'x'},{admin:true})).status,400);
+  assert.equal((await request(env,'/'+A+'/customer-note',{revision:before.revision,confirm:true,to:'owner',subject:'Your book',message:'Thank you.\n\nIt prints <tomorrow>.'},{admin:true})).status,200);
+  assert.deepEqual(sentNotes[0].to,['owner@example.com']);assert.equal(sentNotes[0].subject,'[Test] Your book');assert.match(sentNotes[0].html,/&lt;tomorrow&gt;/);
+  assert.equal((await request(env,'/'+A+'/customer-note',{revision:before.revision,confirm:true,to:'customer',subject:'Your book',message:'Thank you for your order.'},{admin:true})).status,200);
+  assert.deepEqual(sentNotes[1].to,['gran@family.com']);assert.match(sentNotes[1].from,/^Luke at Craven & Quill </);assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM order_audit WHERE kind='customer_note' AND order_id=?").get(A).n,1);}});
 
 // 1 Dec 2026 (Luke): the saved-book page became three phone screens: the book, A4 or A5, delivery and pay.
 test('saved-book page: checkout keeps the delivery address and the size before any payment page opens',async()=>{

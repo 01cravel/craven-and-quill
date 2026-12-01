@@ -55042,6 +55042,20 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       await audit(env2, id, "email_corrected", actor, { from, to });
       return reply({ ok: true, email: to });
     }
+    if (action === "customer-note") {
+      requireThat(b.confirm === true && ["owner", "customer"].includes(b.to), "Choose who receives this email.");
+      requireThat(env2.RESEND_API_KEY && env2.ORDER_EMAIL_FROM, "Email is not connected.", 503);
+      const subject = String(b.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 150), message2 = String(b.message || "").trim().slice(0, 3e3);
+      requireThat(subject.length >= 3 && message2.length >= 10, "Write a subject and a message.");
+      const h = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), from = String(env2.ORDER_EMAIL_FROM).replace(/^.*<([^>]+)>\s*$/, "$1").trim();
+      const html2 = `<div style="max-width:560px;margin:0 auto;font:16px/1.6 Georgia,serif;color:#17332c">${message2.split(/\n{2,}/).map((par) => `<p style="margin:0 0 16px">${h(par).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
+      const to = b.to === "owner" ? env2.ORDERS_ADMIN_EMAIL || "cravenluke@gmail.com" : o.email;
+      const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env2.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `Luke at Craven & Quill <${from}>`, reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com", to: [to], subject: (b.to === "owner" ? "[Test] " : "") + subject, html: html2, text: message2 }), signal: AbortSignal.timeout(2e4) });
+      const data2 = await r.json().catch(() => ({}));
+      if (b.to === "customer") await audit(env2, id, "customer_note", actor, { sent: r.ok, subject });
+      requireThat(r.ok && data2.id, "The email service did not accept this email (HTTP " + r.status + ").", 502);
+      return reply({ ok: true, to: b.to, subject });
+    }
     if (action === "rescue-email") {
       requireThat(b.confirm === true && ["owner", "customer"].includes(b.to), "Choose who receives this email.");
       requireThat(o.payment_status === "unpaid" && ["saved", "awaiting_payment"].includes(o.status) && o.data.prebuilt && o.data.art.cover && o.data.art.scenes[0], "Draw the book before sending this email.", 409);
