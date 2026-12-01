@@ -194,7 +194,7 @@ async function send(env,step,quote){
   const oneClick=`https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(fresh.unsubscribe_token)}`;
   let accepted=false,providerId=null;
   try{
-    const response=await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`cq-followup-${field}-${claimed.episode_id}`},body:JSON.stringify({from:env.ORDER_EMAIL_FROM,reply_to:env.ORDER_EMAIL_REPLY_TO||'cravenluke@gmail.com',to:[quote.email],subject:mail.subject,html:mail.html,text:mail.text,headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(15000)});
+    const response=await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`cq-followup-${field}-${claimed.episode_id}`},body:JSON.stringify({from:env.ORDER_EMAIL_FROM,reply_to:'orders@cravenandquill.com',to:[quote.email],subject:mail.subject,html:mail.html,text:mail.text,headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(15000)});
     const data=await response.json();accepted=!!(response.ok&&data.id);providerId=accepted?data.id:null;
   }catch{/* An uncertain send is held for owner reconciliation, never retried automatically. */}
   const status=accepted?'accepted':'unknown',stamp=now();
@@ -419,7 +419,7 @@ async function runChase(env){
     const oneClick=`https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(row.episode_id)}`;
     let accepted=false,providerId=null;
     try{
-      const response=await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`cq-chase-${step}-${row.episode_id}`},body:JSON.stringify({from:env.ORDER_EMAIL_FROM,reply_to:env.ORDER_EMAIL_REPLY_TO||'cravenluke@gmail.com',to:[row.email],subject:mail.subject,html:mail.html,text:mail.text,headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(15000)});
+      const response=await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`cq-chase-${step}-${row.episode_id}`},body:JSON.stringify({from:env.ORDER_EMAIL_FROM,reply_to:'orders@cravenandquill.com',to:[row.email],subject:mail.subject,html:mail.html,text:mail.text,headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(15000)});
       const data=await response.json();accepted=!!(response.ok&&data.id);providerId=accepted?data.id:null;
     }catch{/* An uncertain send is never retried automatically. */}
     await db(env,'UPDATE chase_steps SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4 AND step=?5',accepted?'accepted':'unknown',now(),providerId,row.email,step).run();
@@ -501,7 +501,7 @@ async function runSeason(env){
     const oneClick=`https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(row.episode_id)}`;
     let accepted=false,providerId=null;
     try{
-      const response=await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`cq-season-${season.key}-${row.episode_id}`},body:JSON.stringify({from:env.ORDER_EMAIL_FROM,reply_to:env.ORDER_EMAIL_REPLY_TO||'cravenluke@gmail.com',to:[row.email],subject:mail.subject,html:mail.html,text:mail.text,headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(15000)});
+      const response=await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`cq-season-${season.key}-${row.episode_id}`},body:JSON.stringify({from:env.ORDER_EMAIL_FROM,reply_to:'orders@cravenandquill.com',to:[row.email],subject:mail.subject,html:mail.html,text:mail.text,headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(15000)});
       const data=await response.json();accepted=!!(response.ok&&data.id);providerId=accepted?data.id:null;
     }catch{/* An uncertain send is never retried automatically. */}
     await db(env,'UPDATE season_sends SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4 AND key=?5',accepted?'accepted':'unknown',now(),providerId,row.email,season.key).run();
@@ -602,7 +602,7 @@ async function v2Send(env,{email,token,mail,key,attachments=null}){
   const oneClick=`https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(token)}`;
   try{
     const response=await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`cq-v2-${key}`},
-      body:JSON.stringify({from:`Luke at Craven & Quill <${address}>`,reply_to:env.ORDER_EMAIL_REPLY_TO||'cravenluke@gmail.com',to:[email],subject:mail.subject,html:mail.html,text:mail.text,...(attachments?.length?{attachments}:{}),
+      body:JSON.stringify({from:`Luke at Craven & Quill <${address}>`,reply_to:'orders@cravenandquill.com',to:[email],subject:mail.subject,html:mail.html,text:mail.text,...(attachments?.length?{attachments}:{}),
         headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(attachments?.length?25000:15000)});
     const data=await response.json().catch(()=>({}));return {accepted:!!(response.ok&&data.id),providerId:data.id||null};
   }catch{return {accepted:false,providerId:null};}/* An uncertain send is never retried. */

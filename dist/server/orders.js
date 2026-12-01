@@ -4668,7 +4668,7 @@ async function sendOrderEmail(env2, o, kind, url, test = null) {
   if (!env2.RESEND_API_KEY || !env2.ORDER_EMAIL_FROM) return { sent: false, message: "Order email is not connected. Use your private order link." };
   const message2 = orderEmail(o, kind, url);
   try {
-    const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": test ? message2.key + "-test-" + Date.now() : message2.key }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com", to: [test ? test.to : o.email], subject: (test ? "[Test] " : "") + message2.subject, html: message2.html, text: message2.text }), signal: AbortSignal.timeout(15e3) });
+    const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": test ? message2.key + "-test-" + Date.now() : message2.key }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: "orders@cravenandquill.com", to: [test ? test.to : o.email], subject: (test ? "[Test] " : "") + message2.subject, html: message2.html, text: message2.text }), signal: AbortSignal.timeout(15e3) });
     const d = await r.json();
     return { sent: !!(r.ok && d.id), providerId: r.ok ? d.id : null, kind, proofHash: kind === "proof" ? o.data.proof?.hash : null, message: r.ok && d.id ? "Email accepted by provider; inbox delivery not yet confirmed." : "Email was not accepted. Retry from the order desk." };
   } catch {
@@ -52882,7 +52882,7 @@ async function send(env2, step, quote) {
   const oneClick = `https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(fresh.unsubscribe_token)}`;
   let accepted = false, providerId = null;
   try {
-    const response = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `cq-followup-${field}-${claimed.episode_id}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com", to: [quote.email], subject: mail.subject, html: mail.html, text: mail.text, headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }), signal: AbortSignal.timeout(15e3) });
+    const response = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `cq-followup-${field}-${claimed.episode_id}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: "orders@cravenandquill.com", to: [quote.email], subject: mail.subject, html: mail.html, text: mail.text, headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }), signal: AbortSignal.timeout(15e3) });
     const data2 = await response.json();
     accepted = !!(response.ok && data2.id);
     providerId = accepted ? data2.id : null;
@@ -53136,7 +53136,7 @@ async function runChase(env2) {
     const oneClick = `https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(row.episode_id)}`;
     let accepted = false, providerId = null;
     try {
-      const response = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `cq-chase-${step}-${row.episode_id}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com", to: [row.email], subject: mail.subject, html: mail.html, text: mail.text, headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }), signal: AbortSignal.timeout(15e3) });
+      const response = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `cq-chase-${step}-${row.episode_id}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: "orders@cravenandquill.com", to: [row.email], subject: mail.subject, html: mail.html, text: mail.text, headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }), signal: AbortSignal.timeout(15e3) });
       const data2 = await response.json();
       accepted = !!(response.ok && data2.id);
       providerId = accepted ? data2.id : null;
@@ -53225,7 +53225,7 @@ async function runSeason(env2) {
     const oneClick = `https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(row.episode_id)}`;
     let accepted = false, providerId = null;
     try {
-      const response = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `cq-season-${season.key}-${row.episode_id}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com", to: [row.email], subject: mail.subject, html: mail.html, text: mail.text, headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }), signal: AbortSignal.timeout(15e3) });
+      const response = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `cq-season-${season.key}-${row.episode_id}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: "orders@cravenandquill.com", to: [row.email], subject: mail.subject, html: mail.html, text: mail.text, headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }), signal: AbortSignal.timeout(15e3) });
       const data2 = await response.json();
       accepted = !!(response.ok && data2.id);
       providerId = accepted ? data2.id : null;
@@ -53342,7 +53342,7 @@ async function v2Send(env2, { email, token, mail, key: key2, attachments = null 
       headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `cq-v2-${key2}` },
       body: JSON.stringify({
         from: `Luke at Craven & Quill <${address}>`,
-        reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com",
+        reply_to: "orders@cravenandquill.com",
         to: [email],
         subject: mail.subject,
         html: mail.html,
@@ -54603,7 +54603,7 @@ Continue your book: ${link}
 You can stop offer emails here: ${unsubscribe}`;
       let accepted = false, providerId = null;
       try {
-        const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": "cq-offer-" + code2 }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com", to: [email], subject, text: message2 }), signal: AbortSignal.timeout(15e3) });
+        const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${env2.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": "cq-offer-" + code2 }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, reply_to: "orders@cravenandquill.com", to: [email], subject, text: message2 }), signal: AbortSignal.timeout(15e3) });
         const d = await r.json();
         accepted = !!(r.ok && d.id);
         providerId = d.id || null;
@@ -54694,7 +54694,7 @@ You can stop offer emails here: ${unsubscribe}`;
       if (env2.RESEND_API_KEY && env2.ORDER_EMAIL_FROM) {
         const mail = savedPreviewEmail(b2.draft.state.names, "https://cravenandquill.com/create?utm_source=email&utm_medium=email&utm_campaign=saved_preview#draft=" + draftRoute[1] + "&key=" + token);
         try {
-          const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env2.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "draft-" + draftRoute[1] + "-" + Math.floor(Date.now() / 6e4) }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, to: [b2.email], reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com", subject: mail.subject, text: mail.text, html: mail.html }), signal: AbortSignal.timeout(15e3) });
+          const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env2.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": "draft-" + draftRoute[1] + "-" + Math.floor(Date.now() / 6e4) }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, to: [b2.email], reply_to: "orders@cravenandquill.com", subject: mail.subject, text: mail.text, html: mail.html }), signal: AbortSignal.timeout(15e3) });
           sent = r.ok;
         } catch {
         }
@@ -55050,7 +55050,7 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       const h = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), from = String(env2.ORDER_EMAIL_FROM).replace(/^.*<([^>]+)>\s*$/, "$1").trim();
       const html2 = `<div style="max-width:560px;margin:0 auto;font:16px/1.6 Georgia,serif;color:#17332c">${message2.split(/\n{2,}/).map((par) => `<p style="margin:0 0 16px">${h(par).replace(/\n/g, "<br>")}</p>`).join("")}</div>`;
       const to = b.to === "owner" ? env2.ORDERS_ADMIN_EMAIL || "cravenluke@gmail.com" : o.email;
-      const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env2.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `Luke at Craven & Quill <${from}>`, reply_to: env2.ORDER_EMAIL_REPLY_TO || "cravenluke@gmail.com", to: [to], subject: (b.to === "owner" ? "[Test] " : "") + subject, html: html2, text: message2 }), signal: AbortSignal.timeout(2e4) });
+      const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env2.RESEND_API_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ from: `Luke at Craven & Quill <${from}>`, reply_to: "orders@cravenandquill.com", to: [to], subject: (b.to === "owner" ? "[Test] " : "") + subject, html: html2, text: message2 }), signal: AbortSignal.timeout(2e4) });
       const data2 = await r.json().catch(() => ({}));
       if (b.to === "customer") await audit(env2, id, "customer_note", actor, { sent: r.ok, subject });
       requireThat(r.ok && data2.id, "The email service did not accept this email (HTTP " + r.status + ").", 502);
@@ -55076,7 +55076,7 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       const html2 = `<div style="max-width:560px;margin:0 auto;font:16px/1.6 Georgia,serif;color:#173e34">${lines.slice(0, top).map((l) => `<p>${esc2(l)}</p>`).join("")}<p style="text-align:center"><img src="cid:cover" alt="${esc2(title2)} cover" width="260" style="border-radius:6px;margin:6px"><img src="cid:page1" alt="Page 1" width="260" style="border-radius:6px;margin:6px"></p><p style="text-align:center;margin:26px 0"><a href="${link}" style="background:#173e34;color:#fff;padding:14px 26px;border-radius:999px;text-decoration:none;font-family:Arial,sans-serif;font-weight:bold">See ${esc2(name5)}'s ${whole ? "whole " : ""}book</a></p>${lines.slice(top).map((l) => `<p>${esc2(l)}</p>`).join("")}<p>Thank you,<br>The Craven &amp; Quill team</p></div>`;
       const text = [...lines.slice(0, top), `See ${name5}'s ${whole ? "whole " : ""}book: ${link}`, ...lines.slice(top), "Thank you,\nThe Craven & Quill team"].join("\n\n");
       const to = b.to === "owner" ? env2.ORDERS_ADMIN_EMAIL || "cravenluke@gmail.com" : o.email, subject = (b.to === "owner" ? "[Preview, not sent to customer] " : "") + `${name5}'s ${whole ? "whole " : ""}book is ready to see`;
-      const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env2.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": `rescue-${id}-${b.to}-${b.to === "owner" ? Date.now() : "once"}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, to: [to], ...b.to === "customer" && env2.ORDERS_ADMIN_EMAIL ? { reply_to: env2.ORDERS_ADMIN_EMAIL } : {}, subject, html: html2, text, attachments }), signal: AbortSignal.timeout(2e4) });
+      const r = await (env2.fetch || fetch)("https://api.resend.com/emails", { method: "POST", headers: { Authorization: "Bearer " + env2.RESEND_API_KEY, "Content-Type": "application/json", "Idempotency-Key": `rescue-${id}-${b.to}-${b.to === "owner" ? Date.now() : "once"}` }, body: JSON.stringify({ from: env2.ORDER_EMAIL_FROM, to: [to], ...b.to === "customer" ? { reply_to: "orders@cravenandquill.com" } : {}, subject, html: html2, text, attachments }), signal: AbortSignal.timeout(2e4) });
       const ok = r.ok;
       if (b.to === "customer") {
         o.data.emails = { ...o.data.emails || {}, rescue: { sent: ok, at: now2() } };
