@@ -556,12 +556,19 @@ function updateReveal(){
   if(state.storyError){$('#generation-error-copy').textContent=state.storyError;$('#generation-error').hidden=false;$('#retry-generation').hidden=false;}
   if(!ready&&!generationBusy&&!state.characterImages[0]&&!photosReady()&&$('#generation-error').hidden&&state.step===5){$('#generation-error-copy').textContent='Add their photo again to see the book. Everything else is saved.';$('#generation-error').hidden=false;$('#retry-generation').hidden=true;$('#blocked-actions').hidden=false;}
 }
+// Days left to our Christmas order date (14 December), or null outside October to 14 December.
+function xmasDays(){
+  const now=new Date(),year=now.getMonth()===11&&now.getDate()>14?null:now.getFullYear();
+  if(year===null||now.getMonth()<9)return null;
+  return Math.ceil((new Date(year,11,14,23,59,59)-now)/86400000);
+}
 // Honest deadline: our own Christmas order date. Disappears once it has passed.
 function updateXmas(){
+  const days=xmasDays();
+  // First screen (1 Dec 2026): the same date sits beside the price, and hides itself once it has passed.
+  const start=$('#start-xmas');if(start){start.textContent=days!==null&&days<=1?'Order today for Christmas.':'Order by 14 Dec for Christmas.';start.hidden=days===null;}
   const line=$('#xmas-line');if(!line)return;
-  const now=new Date(),year=now.getMonth()===11&&now.getDate()>14?null:now.getFullYear();
-  if(year===null||now.getMonth()<9){line.hidden=true;if($('#xmas-strip'))$('#xmas-strip').hidden=true;return;}
-  const cutoff=new Date(year,11,14,23,59,59),days=Math.ceil((cutoff-now)/86400000);
+  if(days===null){line.hidden=true;if($('#xmas-strip'))$('#xmas-strip').hidden=true;return;}
   line.textContent=days<=1?'Order today to have it for Christmas.':`Order by 14 December to have it for Christmas. ${days} days left.`;line.hidden=false;
   const strip=$('#xmas-strip');if(strip){$('#xmas-strip-text').textContent=days<=1?'Last day to order for Christmas':`Order by 14 Dec for Christmas. ${days} days left`;strip.hidden=false;line.hidden=true;}
 }
@@ -692,7 +699,7 @@ if('IntersectionObserver' in window){
 }
 document.addEventListener('visibilitychange',observeBookPrice);
 window.addEventListener('online',observeBookPrice);
-async function loadOrderCatalog(){try{const r=await fetch('/api/orders/catalog');if(!r.ok)return;orderCatalog=await r.json();for(const product of orderCatalog.products){const radio=document.querySelector(`input[name="product"][value="${product.id}"]`);if(radio){radio.dataset.price=String(product.pricePence/100);radio.closest('label').querySelector('.current-price').textContent=`£${(product.pricePence/100).toFixed(2)}`;const was=radio.closest('label').querySelector('del');if(was&&product.regularPricePence)was.textContent=`£${(product.regularPricePence/100).toFixed(2)}`;}}if(Number.isInteger(orderCatalog.shippingPence))state.postage=orderCatalog.shippingPence/100;if(orderCatalog.offerEndsAt)offerEndsAt=Date.parse(orderCatalog.offerEndsAt);endOffer();updateProduct();tickHold();}catch{}}
+async function loadOrderCatalog(){try{const r=await fetch('/api/orders/catalog');if(!r.ok)return;orderCatalog=await r.json();for(const product of orderCatalog.products){const radio=document.querySelector(`input[name="product"][value="${product.id}"]`);if(radio){radio.dataset.price=String(product.pricePence/100);radio.closest('label').querySelector('.current-price').textContent=`£${(product.pricePence/100).toFixed(2)}`;const was=radio.closest('label').querySelector('del');if(was&&product.regularPricePence)was.textContent=`£${(product.regularPricePence/100).toFixed(2)}`;}}const fromPence=Math.min(...orderCatalog.products.map(p=>p.pricePence).filter(Number.isInteger));if(Number.isFinite(fromPence)&&fromPence>0)$$('[data-from-price]').forEach(el=>el.textContent=`£${(fromPence/100).toFixed(2)}`);if(Number.isInteger(orderCatalog.shippingPence))state.postage=orderCatalog.shippingPence/100;if(orderCatalog.offerEndsAt)offerEndsAt=Date.parse(orderCatalog.offerEndsAt);endOffer();updateProduct();tickHold();}catch{}}
 function setPayLabel(){$('#join-launch').innerHTML='<span class="cta-text">Pay <span data-cta-price></span></span> <svg class="cta-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';updateCtaPrices();}
 // The book screen shows the book price. Postage is added only on the pay screen.
 function firstOff(){return offerCode==='FIRST10'?Math.round(state.price*10)/100:0;}
@@ -785,7 +792,7 @@ $('#join-launch').addEventListener('click',async()=>{
  location.assign(destination.href);
  }else location.assign(privateUrl);}catch(cause){error.textContent=cause.message||'The connection stopped. Retry to save the same book without duplicating it.';button.disabled=false;setPayLabel();}
 });
-void loadOrderCatalog();
+void loadOrderCatalog();updateXmas();
 
 const context=document.modelContext;
 if(context?.registerTool){const lifecycle=new AbortController();try{void Promise.resolve(context.registerTool({name:'read_story_maker_state',title:'Read story maker',description:'Read the visible step and non-photo choices. Uploaded images are never exposed.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true,untrustedContentHint:true},execute:()=>({step:state.step,names:fullNames(),age:state.age,mood:state.mood,selectedIdea:selectedStory()?.[0]||null,product:state.product})},{signal:lifecycle.signal})).catch(()=>{});}catch{}}
