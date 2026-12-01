@@ -54735,7 +54735,7 @@ You can stop offer emails here: ${unsubscribe}`;
         };
         await add(d.characters?.[0], "character");
         await add(d.peekWeb?.cover || d.art?.cover, "cover");
-        return { link: `https://cravenandquill.com/order.html?id=${o2.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=price_drop#key=${await privateKey(env2, d.privateKey, true)}`, attachments: pics, hasCharacter: pics.some((x) => x.content_id === "character"), hasCover: pics.some((x) => x.content_id === "cover") };
+        return { link: `https://cravenandquill.com/order.html?id=${o2.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=price_drop${b2.to === "owner" ? "&test=1" : ""}#key=${await privateKey(env2, d.privateKey, true)}`, attachments: pics, hasCharacter: pics.some((x) => x.content_id === "character"), hasCover: pics.some((x) => x.content_id === "cover") };
       };
       const r = await sendPriceDropEmails(env2, { to: b2.to, owner: "cravenluke@gmail.com", only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, limit: Number(b2.limit) || 10, build });
       requireThat(!r.error, r.error || "", 503);

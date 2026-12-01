@@ -8,7 +8,10 @@ const query=new URLSearchParams(location.search),id=query.get('id')||'',linkKey=
 // The payment page sends the shopper back to this page without the key. The browser keeps it two ways for that
 // moment: a cookie for this one book (set below), and this tab's own memory in case the cookie was refused.
 let key=linkKey;try{if(linkKey)sessionStorage.setItem('cq-book-key-'+id,linkKey);else if(/^[a-f0-9-]{36}$/.test(id))key=sessionStorage.getItem('cq-book-key-'+id)||'';}catch{}
-const testCopy=query.get('test')==='1',offerFromLink=query.get('offer')?.trim().toUpperCase()||'';
+const offerFromLink=query.get('offer')?.trim().toUpperCase()||'';
+// A test copy (test=1 in the link) is the owner trying a customer's book: nothing is logged and nothing is saved to
+// that book. It stays a test copy for the rest of this tab's visit, including after a trip to the payment page.
+let testCopy=query.get('test')==='1';try{if(testCopy)sessionStorage.setItem('cq-book-test-'+id,'1');else if(/^[a-f0-9-]{36}$/.test(id)&&sessionStorage.getItem('cq-book-test-'+id)==='1')testCopy=true;}catch{}
 let order=null,cat=null,privateLink=location.href,sessionReady=Promise.resolve(true);
 // The page's <head> has already asked for the book, its cover and the prices. Used once, on the first load.
 let boot=window.cqBoot||null;const bootCover=boot?.cover||null;
@@ -67,6 +70,7 @@ function showBuy(){
     // Back from the payment page without paying (that link carries no key): straight to delivery and pay.
     const back=!linkKey&&order.status==='awaiting_payment';
     if(back){$('#sb-pay-note').textContent='Your payment wasn’t finished, so nothing has been charged. Your book is still here.';$('#sb-pay-note').hidden=false;}
+    if(testCopy){$('#sb-pay-note').textContent='Test copy. Nothing you choose here is saved to this customer’s book, and Pay is switched off.';$('#sb-pay-note').hidden=false;}
     try{history.replaceState({...history.state,sb:back?'pay':'book',sbDepth:0},'');}catch{}
     renderPrices();go(back?'pay':'book',false);ping({});
     // The flip-through book page (book.html) sends its Order button here, straight to the sizes.
@@ -93,7 +97,7 @@ function renderPrices(){
   $('#sb-total-name').textContent=name?poss(name)+' book':'Your book';$('#sb-total-label').textContent=size.toUpperCase()+' hardback';$('#sb-total-change').hidden=list.length<2;
   $('#sb-total-book-price').textContent=money(p.book);$('#sb-total-off-line').hidden=!p.off;$('#sb-total-off-line').classList.toggle('is-off',!!p.off);$('#sb-total-off-what').textContent=p.what;$('#sb-total-off').textContent='−'+money(p.off);
   $('#sb-total-post').textContent=money(p.post);$('#sb-total-sum').textContent=money(p.total);if(!paying)$('#sb-paybtn-text').textContent='Pay '+money(p.total);
-  $('#sb-code-ask').hidden=!!order.discount||order.status!=='saved'||!$('#sb-code').hidden;
+  $('#sb-code-ask').hidden=testCopy||!!order.discount||order.status!=='saved'||!$('#sb-code').hidden;
   const days=xmasDays(),xmas=$('#sb-xmas');xmas.hidden=days===null;if(days!==null)xmas.textContent=days<=1?'Order today to have it for Christmas.':'Order by 14 December to have it for Christmas. '+days+' days left.';
   paintCover();
 }
@@ -201,7 +205,11 @@ function readAddress(){
 $('#sb-form').addEventListener('submit',async e=>{
   e.preventDefault();if(paying)return;
   if(!$('#sb-hits').hidden)closeHits();
+  $('#sb-error').classList.remove('is-note');
   const recipient=readAddress();if(!recipient)return;
+  // A test copy (the owner trying a customer's book) stops here. Opening a payment page would change that book:
+  // it would hold the tester's address and count as "payment started", which drops the customer from our emails.
+  if(testCopy){$('#sb-error').classList.add('is-note');$('#sb-error').textContent='Test copy: all filled in correctly. Pay is switched off here, so this customer’s book is not changed. On their own link it opens the secure payment page.';return;}
   paying=true;const button=$('#sb-paybtn'),text=$('#sb-paybtn-text'),shown=priceFor(size)?.total;button.disabled=true;text.textContent='Opening secure payment…';
   ping({buy:true});
   try{
@@ -280,5 +288,5 @@ $('#approve').onclick=async()=>{try{if(!$('#proof-confirm').checked)throw new Er
   // Keep the key in this browser (a cookie for this one book), so the page still opens when the payment page sends the shopper back.
   if(key)sessionReady=call('session',{token:key}).then(()=>true,()=>false);
   await refresh();
-  if(order&&/^CQ[A-Z0-9]{10}$/.test(offerFromLink)&&order.paymentStatus==='unpaid'&&order.status==='saved'&&!order.discount){try{await call('apply-offer',{code:offerFromLink});await refresh();if($('#sb').hidden)$('#message').textContent='Offer applied. Check the new total before payment.';}catch(e){if($('#sb').hidden)$('#message').textContent=e.message;else $('#sb-error').textContent=e.message;}}
+  if(order&&!testCopy&&/^CQ[A-Z0-9]{10}$/.test(offerFromLink)&&order.paymentStatus==='unpaid'&&order.status==='saved'&&!order.discount){try{await call('apply-offer',{code:offerFromLink});await refresh();if($('#sb').hidden)$('#message').textContent='Offer applied. Check the new total before payment.';}catch(e){if($('#sb').hidden)$('#message').textContent=e.message;else $('#sb-error').textContent=e.message;}}
 })();

@@ -89,6 +89,18 @@ test('saved book: the Christmas order date shows until 14 December, says today o
  assert.match(source,/days<=1\?'Order today to have it for Christmas\.':'Order by 14 December to have it for Christmas\. '\+days\+' days left\.'/);
 });
 
+test('saved book: a test copy (the owner trying a customer link) logs nothing and changes nothing on that book',()=>{
+ // It stays a test copy for the whole visit in that tab, even on pages opened without test=1.
+ assert.match(source,/let testCopy=query\.get\('test'\)==='1';try\{if\(testCopy\)sessionStorage\.setItem\('cq-book-test-'\+id,'1'\);else if\([^)]*\)&&sessionStorage\.getItem\('cq-book-test-'\+id\)==='1'\)testCopy=true;\}catch\{\}/);
+ assert.match(source,/function ping\(data\)\{if\(!linkKey\|\|testCopy\)return;/,'nothing is logged or emailed');
+ const pay=between(source,"$('#sb-form').addEventListener('submit'","addEventListener('pageshow'"),stop=pay.indexOf('if(testCopy){'),checkout=pay.indexOf("call('checkout'");
+ assert.ok(stop>0&&stop<checkout&&/if\(testCopy\)\{[^}]*return;\}/.test(pay),'Pay stops before any payment page is asked for');
+ assert.ok(pay.indexOf('readAddress()')<stop,'the address is still checked, so the form can be tried');
+ assert.match(source,/\$\('#sb-code-ask'\)\.hidden=testCopy\|\|/,'no discount code can be put on the book');
+ assert.match(source,/if\(order&&!testCopy&&\/\^CQ\[A-Z0-9\]\{10\}\$\/\.test\(offerFromLink\)/,'a code in the link is not applied either');
+ assert.match(book,/'&step=options'\+\(testCopy\?'&test=1':''\)/,'the flip-through page passes the test copy on');
+});
+
 test('saved book: paid books keep their status page, and the older flip-through page hands its Order button to the sizes',()=>{
  for(const id of ['paid-hero','proof-section','approve','proof-confirm','shipping','private-link'])assert.ok(html.includes('id="'+id+'"'),id+' is still on the page');
  assert.match(source,/const buying=\(\)=>!!cat\?\.checkoutEnabled&&order\.paymentStatus==='unpaid'&&\['saved','awaiting_payment'\]\.includes\(order\.status\);/);

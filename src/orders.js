@@ -365,7 +365,9 @@ export async function ordersApi(req,env){const url=new URL(req.url),path=url.pat
   const build=async c=>{const o=await get(env,c.orderId),d=o.data,pics=[];const ext=t=>t==='image/png'?'png':t==='image/webp'?'webp':'jpg';
    const add=async(key,name)=>{if(!key)return;try{const a=await assetRead(env,o,key);let bin='';const u=new Uint8Array(a.bytes);for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode(...u.subarray(i,i+0x8000));pics.push({filename:name+'.'+ext(a.type),content:btoa(bin),content_id:name});}catch{}};
    await add(d.characters?.[0],'character');await add(d.peekWeb?.cover||d.art?.cover,'cover');
-   return {link:`https://cravenandquill.com/order.html?id=${o.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=price_drop#key=${await privateKey(env,d.privateKey,true)}`,attachments:pics,hasCharacter:pics.some(x=>x.content_id==='character'),hasCover:pics.some(x=>x.content_id==='cover')};};
+   // The owner's test opens the customer's real book, so its link is a test copy (test=1): the page then logs nothing
+   // and saves nothing to that book, whatever Luke taps while trying it on his phone. (1 Dec 2026)
+   return {link:`https://cravenandquill.com/order.html?id=${o.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=price_drop${b.to==='owner'?'&test=1':''}#key=${await privateKey(env,d.privateKey,true)}`,attachments:pics,hasCharacter:pics.some(x=>x.content_id==='character'),hasCover:pics.some(x=>x.content_id==='cover')};};
   const r=await sendPriceDropEmails(env,{to:b.to,owner:'cravenluke@gmail.com',only:Array.isArray(b.only)?b.only.map(x=>String(x).toLowerCase()):null,limit:Number(b.limit)||10,build});requireThat(!r.error,r.error||'',503);
   for(const x of r.sent||[])await audit(env,x.orderId,'price_drop_email','cravenluke@gmail.com',{sent:x.accepted});
   return reply({...r,sent:(r.sent||[]).map(x=>({email:x.email,accepted:x.accepted}))});}
