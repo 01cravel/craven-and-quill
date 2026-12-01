@@ -132,6 +132,8 @@ body.is-buying footer,body.is-opening footer{margin:0;padding:22px 16px 28px;tex
 .sb input::placeholder{color:#8a958f}
 .sb-need{display:block;margin:5px 0 0;color:var(--danger);font-size:.84rem;font-weight:600}
 .sb-find{position:relative}
+/* Room above the box when a phone scrolls it to the top, so its label stays in view. */
+#sb-line1{scroll-margin-top:46px}
 .sb-hits{position:absolute;left:0;right:0;top:100%;z-index:20;list-style:none;margin:4px 0 0;padding:6px;border:1.5px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 18px 30px -16px rgba(23,51,44,.45);max-height:290px;overflow-y:auto}
 .sb-hits li{padding:11px 12px;border-radius:10px;font-size:.95rem;line-height:1.3;cursor:pointer}
 .sb-hits li:hover,.sb-hits li[aria-selected="true"]{background:var(--paper)}

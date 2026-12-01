@@ -274,11 +274,14 @@ async function searchAddress(text){
   try{
     const r=await fetch('/api/address/search?q='+encodeURIComponent(text),{signal:ctl.signal}),d=await r.json().catch(()=>({}));
     if(ctl!==findCtl)return;
-    if(!r.ok){if(r.status!==429)finderOn=false;closeHits();return;}
-    hits=d.hits||[];activeHit=-1;const list=$('#sb-hits');list.replaceChildren();
+    // When the address service is down the shopper is told, instead of the box just doing nothing.
+    if(!r.ok){if(r.status!==429)finderOn=false;closeHits();findNote(r.status===429?'Too many searches. Please type your address in.':'Address search isn’t working right now. Please type your address in.');return;}
+    hits=d.hits||[];activeHit=-1;const list=$('#sb-hits');list.replaceChildren();findNote(hits.length?'':'No match yet. Keep typing, or type the address in yourself.');
     hits.forEach((hit,i)=>{const li=el('li','',hit.suggestion);li.id='sb-hit-'+i;li.setAttribute('role','option');li.setAttribute('aria-selected','false');li.addEventListener('pointerdown',ev=>ev.preventDefault());li.addEventListener('click',()=>pickAddress(i));list.append(li);});
     list.hidden=!hits.length;line1.setAttribute('aria-expanded',String(hits.length>0));
-  }catch{}
+    // On a phone the keyboard covers the lower half of the screen: bring the box to the top so the suggestions show above it.
+    if(hits.length&&!finePointer)line1.scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'});
+  }catch(error){if(error?.name!=='AbortError')findNote('Address search isn’t working right now. Please type your address in.');}
 }
 async function pickAddress(i){
   const hit=hits[i];if(!hit)return;closeHits();findNote('Getting the full address…');

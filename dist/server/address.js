@@ -1,5 +1,6 @@
 // UK address finder. The Ideal Postcodes key stays on the server: the page only ever talks to /api/address/*.
 // Suggestions are free; each resolved address costs one lookup credit, so resolves are rate limited harder.
+import {ownerSession} from './owner-auth.js';
 const HOST='https://api.ideal-postcodes.co.uk/v1';
 const HOUR=60*60*1000;
 const LIMITS={search:300,resolve:30};
@@ -15,12 +16,29 @@ function limited(kind,request){
   bucket.count+=1;return bucket.count>LIMITS[kind];
 }
 
-async function supplier(env,path,params){
+// The site's own address goes with every request, in case the key is limited to named websites.
+async function supplier(env,path,params,site){
   const url=new URL(HOST+path);url.searchParams.set('api_key',env.IDEAL_POSTCODES_API_KEY);
   for(const [key,value] of Object.entries(params))url.searchParams.set(key,value);
-  const response=await (env.fetch||fetch)(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(6000)});
+  const response=await (env.fetch||fetch)(url,{headers:{Accept:'application/json',...(site?{Origin:site,Referer:site+'/'}:{})},signal:AbortSignal.timeout(6000)});
   const data=await response.json().catch(()=>null);
   return {ok:response.ok&&data?.code===2000,status:response.status,data};
+}
+
+// 1 Dec 2026: the address service refused every search for an unknown time and nobody was told; shoppers just saw no
+// suggestions. A failure now emails the owner what the service said, at most twice a day (a small marker file in
+// storage remembers the last one). Never the key itself.
+const why=r=>`HTTP ${r.status}${r.data?.code?', code '+r.data.code:''}${r.data?.message?', '+text(r.data.message,160):''}`;
+async function tellOwner(env,reason){
+  try{
+    if(!env.BOOK_ASSETS||!env.RESEND_API_KEY||!env.ORDER_EMAIL_FROM)return;
+    const marker='alerts/address-finder',last=await env.BOOK_ASSETS.head(marker);
+    if(last?.uploaded&&Date.now()-new Date(last.uploaded).getTime()<12*HOUR)return;
+    await env.BOOK_ASSETS.put(marker,reason,{httpMetadata:{contentType:'text/plain'}});
+    await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json'},
+      body:JSON.stringify({from:env.ORDER_EMAIL_FROM,to:['cravenluke@gmail.com'],subject:'Address finder is not working on the site',
+        text:`The address finder on cravenandquill.com is failing, so shoppers have to type their whole address by hand.\n\nWhat the address service (Ideal Postcodes) answered: ${reason}\n\nUsual causes: the account has run out of lookups, or the key was changed. The order desk has an exact check at /api/address/check.`}),signal:AbortSignal.timeout(8000)});
+  }catch{}
 }
 
 export function addressFromSupplier(a){
@@ -37,26 +55,35 @@ export async function addressApi(request,env){
   const available=!!env.IDEAL_POSTCODES_API_KEY;
   const action=url.pathname.slice('/api/address/'.length);
   if(action==='status')return reply({available});
+  // Owner only: what the address service really answers right now, and whether the key is usable.
+  if(action==='check'){
+    if(!await ownerSession(request,env))return reply({error:'Not found.'},404);
+    if(!available)return reply({ok:false,reason:'No address service key is set on the site.'});
+    const out={ok:false};
+    try{const r=await supplier(env,'/autocomplete/addresses',{query:'10 Downing Street',limit:'1',context:'gbr'},url.origin);out.ok=r.ok;out.search={http:r.status,code:r.data?.code??null,message:text(r.data?.message,200),hits:(r.data?.result?.hits||[]).length};}catch(error){out.search={threw:text(error?.name||'error',60)};}
+    try{const r=await supplier(env,'/keys/'+encodeURIComponent(env.IDEAL_POSTCODES_API_KEY),{},url.origin);out.key={http:r.status,code:r.data?.code??null,message:text(r.data?.message,200),usable:r.data?.result?.available??null};}catch(error){out.key={threw:text(error?.name||'error',60)};}
+    return reply(out);
+  }
   if(!available)return reply({error:'Address search is unavailable. Enter the address instead.',available:false},503);
   if(action==='search'){
     const query=text(url.searchParams.get('q'),80);
     if(query.length<2)return reply({hits:[]});
     if(limited('search',request))return reply({error:'Too many searches. Enter the address instead.'},429);
     try{
-      const r=await supplier(env,'/autocomplete/addresses',{query,limit:'7',context:'gbr'});
-      if(!r.ok)return reply({error:'Address search is unavailable. Enter the address instead.'},502);
+      const r=await supplier(env,'/autocomplete/addresses',{query,limit:'7',context:'gbr'},url.origin);
+      if(!r.ok){await tellOwner(env,why(r));return reply({error:'Address search is unavailable. Enter the address instead.'},502);}
       const hits=(r.data.result?.hits||[]).filter(hit=>typeof hit?.id==='string'&&/^[A-Za-z0-9_]{1,40}$/.test(hit.id)).map(hit=>({id:hit.id,suggestion:text(hit.suggestion,160)})).slice(0,7);
       return reply({hits});
-    }catch{return reply({error:'Address search is unavailable. Enter the address instead.'},502);}
+    }catch(error){await tellOwner(env,'no answer ('+text(error?.name||'error',40)+')');return reply({error:'Address search is unavailable. Enter the address instead.'},502);}
   }
   if(action==='resolve'){
     const id=url.searchParams.get('id')||'';
     if(!/^[A-Za-z0-9_]{1,40}$/.test(id))return reply({error:'Choose an address from the list.'},400);
     if(limited('resolve',request))return reply({error:'Too many address lookups. Enter the address instead.'},429);
     try{
-      const r=await supplier(env,`/autocomplete/addresses/${encodeURIComponent(id)}/gbr`,{});
+      const r=await supplier(env,`/autocomplete/addresses/${encodeURIComponent(id)}/gbr`,{},url.origin);
       if(r.status===404)return reply({error:'That address could not be found. Try again or enter it instead.'},404);
-      if(!r.ok)return reply({error:'Address search is unavailable. Enter the address instead.'},502);
+      if(!r.ok){await tellOwner(env,why(r));return reply({error:'Address search is unavailable. Enter the address instead.'},502);}
       const address=addressFromSupplier(r.data.result);
       if(!address.line1||!address.townOrCity||!address.postcode)return reply({error:'That address is incomplete. Enter it instead.'},422);
       return reply({address});

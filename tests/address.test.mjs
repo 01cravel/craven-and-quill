@@ -39,3 +39,32 @@ test('paid lookups are limited per visitor',async()=>{
 test('supplier fields map to our address shape',()=>{
  assert.deepEqual(addressFromSupplier({line_1:'1 High St',line_2:'',line_3:'Little Snoring',post_town:'FAKENHAM',postcode:'nr21 0aa'}),{line1:'1 High St',line2:'Little Snoring',townOrCity:'FAKENHAM',county:'',postcode:'NR21 0AA'});
 });
+
+// 1 Dec 2026 (Luke: "it should auto fetch the addresses, it's not"). The address service had been refusing every
+// search on the live site and nothing said so.
+test('owner can see what the address service really answers; nobody else can, and the key never shows',async()=>{
+ const {testDb}=await import('./sqlite-d1.mjs'),{createHash}=await import('node:crypto');
+ const env=supplierEnv();env.DB=testDb();const token='c'.repeat(64);
+ env.DB.sqlite.exec('CREATE TABLE owner_login_sessions (token_hash TEXT PRIMARY KEY, expires_at TEXT NOT NULL)');
+ env.DB.sqlite.prepare('INSERT INTO owner_login_sessions VALUES (?,?)').run(createHash('sha256').update(token).digest('hex'),new Date(Date.now()+3600000).toISOString());
+ assert.equal((await get(env,'check')).status,404,'not for shoppers');
+ env.fetch=async url=>String(url).includes('/keys/')?Response.json({result:{available:false},code:2000,message:'Success'}):Response.json({code:4020,message:'Key balance depleted'},{status:402});
+ const r=await worker.fetch(new Request('https://cq.test/api/address/check',{headers:{Cookie:'__Host-cq_owner='+token}}),env),body=await r.text();
+ assert.equal(r.status,200);assert.ok(!body.includes('ak_test_key'));
+ assert.deepEqual(JSON.parse(body),{ok:false,search:{http:402,code:4020,message:'Key balance depleted',hits:0},key:{http:200,code:2000,message:'Success',usable:false}});
+});
+test('a failing address service emails the owner what it said, at most twice a day',async()=>{
+ const store=new Map(),mails=[];const env={IDEAL_POSTCODES_API_KEY:'ak_test_key',RESEND_API_KEY:'re_test',ORDER_EMAIL_FROM:'books@example.test',
+  BOOK_ASSETS:{async head(k){return store.get(k)||null;},async put(k,v){store.set(k,{uploaded:new Date(),body:v});}},
+  fetch:async(url,init)=>{if(String(url).includes('api.resend.com')){mails.push(JSON.parse(init.body));return Response.json({id:'m'});}return Response.json({code:4020,message:'Key balance depleted'},{status:402});}};
+ assert.equal((await get(env,'search?q=10%20Downing')).status,502);assert.equal(mails.length,1);
+ assert.deepEqual(mails[0].to,['cravenluke@gmail.com']);assert.match(mails[0].subject,/Address finder is not working/);assert.match(mails[0].text,/HTTP 402, code 4020, Key balance depleted/);assert.ok(!JSON.stringify(mails[0]).includes('ak_test_key'));
+ assert.equal((await get(env,'search?q=11%20Downing')).status,502);assert.equal((await get(env,'resolve?id=paf_1')).status,502);assert.equal(mails.length,1,'not again within 12 hours');
+ store.get('alerts/address-finder').uploaded=new Date(Date.now()-13*3600000);
+ assert.equal((await get(env,'search?q=12%20Downing')).status,502);assert.equal(mails.length,2);
+});
+test('requests to the address service say which site they come from, and a working search sends no alert',async()=>{
+ let seen=null,mails=0;const env={IDEAL_POSTCODES_API_KEY:'ak_test_key',RESEND_API_KEY:'re_test',ORDER_EMAIL_FROM:'books@example.test',BOOK_ASSETS:{async head(){return null;},async put(){}},
+  fetch:async(url,init)=>{if(String(url).includes('api.resend.com')){mails++;return Response.json({id:'m'});}seen=init.headers;return Response.json({result:{hits:[hit]},code:2000,message:'Success'});}};
+ assert.equal((await get(env,'search?q=10%20Downing')).status,200);assert.equal(seen.Origin,'https://cq.test');assert.equal(seen.Referer,'https://cq.test/');assert.equal(mails,0);
+});

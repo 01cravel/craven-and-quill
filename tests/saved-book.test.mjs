@@ -47,6 +47,14 @@ test('saved book: delivery asks for what the printer needs and Pay sends it with
  assert.deepEqual([...ctx.out],['YO1 7AA',true,true,false,false]);
 });
 
+test('saved book: the address finder says so when it is down, and keeps its suggestions above a phone keyboard',()=>{
+ const finder=between(source,'async function searchAddress(text){','async function pickAddress(i){');
+ assert.match(finder,/if\(!r\.ok\)\{if\(r\.status!==429\)finderOn=false;closeHits\(\);findNote\(r\.status===429\?'Too many searches\. Please type your address in\.':'Address search isn’t working right now\. Please type your address in\.'\);return;\}/);
+ assert.match(finder,/findNote\(hits\.length\?'':'No match yet\. Keep typing, or type the address in yourself\.'\);/);
+ assert.match(finder,/if\(hits\.length&&!finePointer\)line1\.scrollIntoView\(\{block:'start'/);
+ assert.match(css,/#sb-line1\{scroll-margin-top:46px\}/);
+});
+
 test('saved book: prices per size match the server sums, and an old price is only shown for the size it applied to',()=>{
  const pricing=between(source,'function sizes(){','function showBuy(){');
  const cat={products:[{id:'a4',pricePence:2999,regularPricePence:3999},{id:'a5',pricePence:2499,regularPricePence:3499}],shippingPence:399};
