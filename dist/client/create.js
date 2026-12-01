@@ -758,7 +758,11 @@ $$('input[name="product"]').forEach(input=>input.addEventListener('change',()=>{
 function showSizeChoice(){const a5=state.product==='a5';$('#size-now').textContent=a5?'A5 is 14.8 × 21 cm.':'A4 is 21 × 29.7 cm.';$('#size-toggle').textContent=a5?'Prefer the bigger A4?':'Prefer the smaller A5?';}
 $('#size-toggle').addEventListener('click',()=>{const next=$(`input[name="product"][value="${state.product==='a5'?'a4':'a5'}"]`);next.checked=true;next.dispatchEvent(new Event('change'));});
 $$('input[name="product"]').forEach(input=>input.addEventListener('change',showSizeChoice));showSizeChoice();
+// 1 Dec 2026 (Luke: "I hit the pay button and nothing happened"): when Pay has to stop and ask for a second tap, the
+// reason sits right above the Pay button in the bottom bar, where the thumb already is, instead of further up the page.
+function payBarNote(text){const bar=$('#join-launch').closest('.step-actions');let note=$('#pay-bar-note');if(!note){note=document.createElement('p');note.id='pay-bar-note';note.className='pay-bar-note';note.setAttribute('role','alert');bar.prepend(note);}note.textContent=text;note.hidden=!text;}
 $('#join-launch').addEventListener('click',async()=>{
+ if($('#pay-bar-note'))payBarNote('');
  const error=$('#step-7-error'),button=$('#join-launch');if(button.disabled)return;
  const typedCode=$('#offer-code').value.replace(/\s/g,'').toUpperCase();if(typedCode){if(!/^(CQ[A-Z0-9]{10}|FIRST10)$/.test(typedCode)){error.textContent='Check the discount code. It starts with CQ and has 12 characters.';$('#offer-code').focus();return;}offerCode=typedCode;updateProduct();}
  if(!validPreviewEmail()){$('#step-10-error').textContent='Enter your email so we can send your receipt and proof.';$('#email').focus();$('#email').scrollIntoView({block:'center'});return;}
@@ -774,7 +778,7 @@ $('#join-launch').addEventListener('click',async()=>{
   // 28 Nov (Luke): never carry on to payment at a higher price without telling them. If the 10% truly doesn't apply
   // (already bought, or the book has another offer) show the real total and let them tap Pay again. Anything else
   // (a blip) stops here so they can retry and keep the 10%.
-  if(applied.status===409&&/first order|one offer/i.test(result.error||'')){offerCode='';updateProduct();const total=data.order?.amount?`£${(data.order.amount/100).toFixed(2)}`:$('#order-price').textContent;$('#offer-code-note').hidden=false;$('#offer-code-note').textContent=`${result.error} Your total is ${total}. Tap Pay to carry on.`;error.textContent='';button.disabled=false;setPayLabel();$('#offer-code-note').scrollIntoView({block:'center'});return;}
+  if(applied.status===409&&/first order|one offer/i.test(result.error||'')){offerCode='';updateProduct();const total=data.order?.amount?`£${(data.order.amount/100).toFixed(2)}`:$('#order-price').textContent;$('#offer-code-note').hidden=false;$('#offer-code-note').textContent=`${result.error} Your total is ${total}. Tap Pay to carry on.`;error.textContent='';button.disabled=false;setPayLabel();payBarNote(`The 10% first-order offer doesn’t apply this time, so the total is ${total}. Tap Pay to carry on.`);return;}
   throw new Error('We couldn’t confirm your 10% off, so we haven’t taken you to payment. Nothing has been charged. Please tap Pay again.');
  }else{if(!applied.ok)throw new Error(result.error||'Your offer could not be applied. Your book is saved and no payment started.');data.order=result;$('#order-price').textContent=`£${(result.amount/100).toFixed(2)}`;$('#offer-code-note').textContent=`Offer ${offerCode} applied. Your total is £${(result.amount/100).toFixed(2)}.`;}}
  if(orderCatalog?.checkoutEnabled){

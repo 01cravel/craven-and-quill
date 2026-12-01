@@ -1615,3 +1615,7 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 }
 @keyframes cq-nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(7px)}}
 @media (prefers-reduced-motion:reduce){.pages-arrow.nudge{animation:none}}
+
+/* The reason Pay stopped, right above the Pay button (1 Dec 2026). */
+.pay-bar-note{grid-column:1/-1;order:-2;margin:0 0 2px;padding:10px 14px;border-radius:12px;background:#fff3d6;color:var(--ink);font-size:.92rem;line-height:1.35;font-weight:600;text-align:center}
+.pay-bar-note[hidden]{display:none}
