@@ -564,6 +564,7 @@ async function wholeBookEmails(env,email){
 async function v2Count(env,email){
   const r=await db(env,'SELECT stall_status,nudge_status FROM followup_v2 WHERE email=?1',email).first();
   let c=0;try{await env.DB.prepare(CHAR_TABLE).run();c=(await db(env,'SELECT 1 FROM character_sends WHERE email=?1',email).first())?1:0;}catch{}
+  try{await env.DB.prepare(DROP_TABLE).run();if(await db(env,"SELECT 1 FROM price_drop_sends WHERE email=?1 AND status<>'sending'",email).first())c++;}catch{}
   return (r?.stall_status?1:0)+(r?.nudge_status?1:0)+c+(await wholeBookEmails(env,email)).length;
 }
 
@@ -591,18 +592,18 @@ export function v2Message(kind,{names='',title='',link,unsub,today=Date.now()}){
 <p style="margin:24px 0"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px Arial,sans-serif">${e(c.button)}</a></p>
 ${c.after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
 <p style="margin:0;font:12px/1.5 Arial,sans-serif;color:#7a817e">You asked us to save your book and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
-  const strip=x=>x.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&');
+  const strip=x=>x.replace(/<[^>]+>/g,'').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   const text=['Hi,',...c.lines.map(strip),`${c.button}: ${link}`,...c.after.map(strip),'Luke\nCraven & Quill',`Unsubscribe: ${unsub}`].join('\n\n');
   return {subject:c.subject,html,text};
 }
 
-async function v2Send(env,{email,token,mail,key}){
+async function v2Send(env,{email,token,mail,key,attachments=null}){
   const address=String(env.ORDER_EMAIL_FROM||'').replace(/^.*<([^>]+)>\s*$/,'$1').trim();
   const oneClick=`https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(token)}`;
   try{
     const response=await (env.fetch||fetch)('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${env.RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':`cq-v2-${key}`},
-      body:JSON.stringify({from:`Luke at Craven & Quill <${address}>`,reply_to:env.ORDER_EMAIL_REPLY_TO||'cravenluke@gmail.com',to:[email],subject:mail.subject,html:mail.html,text:mail.text,
-        headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(15000)});
+      body:JSON.stringify({from:`Luke at Craven & Quill <${address}>`,reply_to:env.ORDER_EMAIL_REPLY_TO||'cravenluke@gmail.com',to:[email],subject:mail.subject,html:mail.html,text:mail.text,...(attachments?.length?{attachments}:{}),
+        headers:{'List-Unsubscribe':`<${oneClick}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}}),signal:AbortSignal.timeout(attachments?.length?25000:15000)});
     const data=await response.json().catch(()=>({}));return {accepted:!!(response.ok&&data.id),providerId:data.id||null};
   }catch{return {accepted:false,providerId:null};}/* An uncertain send is never retried. */
 }
@@ -741,7 +742,7 @@ ${lines.slice(1).map(p).join('')}
 <p style="margin:24px 0"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(name?`Finish ${Np} book`:'Finish the book')}</a></p>
 ${after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
 <p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You made a free book preview with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
-  const strip=x=>x.replace(/<[^>]+>/g,'').replace(/&amp;/g,'&');
+  const strip=x=>x.replace(/<[^>]+>/g,'').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
   const text=['Hi,',...lines.map(strip),`${name?`Finish ${Np} book`:'Finish the book'}: ${link}`,...after,'Luke\nCraven & Quill',`Unsubscribe: ${unsub}`].join('\n\n');
   return {subject,html,text};
 }
@@ -765,5 +766,76 @@ export async function sendCharacterEmails(env,{to,owner,only=null,days=14,orderL
     await db(env,'UPDATE character_sends SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4',r.accepted?'accepted':'unknown',now(),r.providerId,c.email).run();
     out[r.accepted?'accepted':'unknown']++;out.sent.push(c.email);await new Promise(x=>setTimeout(x,600));
   }
+  return out;
+}
+
+// ----- One-off price-drop email (1 Dec 2026, Luke) -----
+// For shoppers whose saved book was re-priced to today's lower price (see repriceSavedBooks in orders.js). Opens with
+// their own character, then the saving, their cover and a button to their private book page. Once per person, ever.
+// It counts toward the cap of three and obeys the same rules as every follow-up: agreed to emails, never
+// unsubscribed, never bought, not a test address.
+const DROP_TABLE='CREATE TABLE IF NOT EXISTS price_drop_sends (email TEXT PRIMARY KEY, order_id TEXT, status TEXT NOT NULL, sent_at TEXT, provider_id TEXT)';
+const pounds=p=>'£'+(p%100===0?String(p/100):(p/100).toFixed(2));
+export function priceDropMessage({names='',title='',was,now:price,link,unsub,today=Date.now(),hasCharacter=false,hasCover=false}){
+  const name=String(names).trim().split(/\s+/)[0].slice(0,40),t=String(title).trim().slice(0,120),e=escapeHtml;
+  const Np=name?poss(name):'your',off=pounds(was-price),xmas=today<XMAS_LAST_ORDER,button=name?`See ${Np} book`:'See your book';
+  const subject=`${off} off ${Np} book${xmas?', in time for Christmas':''}`;
+  const first=name?`This is ${e(name)}, drawn from your photo.`:'This is the character we drew from your photo.';
+  const lines=[`${name?e(poss(name)):'The'} whole book is drawn and waiting${t?`: “${e(t)}”`:''}.`,
+    `We’ve just taken ${off} off. It’s now ${pounds(price)} including UK postage (it was ${pounds(was)}).`];
+  const after=[xmas?'Order by 14 December and it arrives in time for Christmas.':'','Want anything changed first? Just reply and I’ll do it.'].filter(Boolean);
+  const p=x=>`<p style="margin:0 0 16px">${x}</p>`;
+  const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(subject)}</title></head><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
+<p style="margin:0 0 16px">Hi,</p>${p(first)}
+${hasCharacter?`<p style="margin:0 0 20px"><img src="cid:character" width="300" alt="${e(name?name+', drawn as a storybook character':'Your storybook character')}" style="display:block;width:100%;max-width:300px;height:auto;border:0;border-radius:8px"></p>`:''}
+${lines.map(p).join('')}
+${hasCover?`<p style="margin:0 0 8px"><a href="${e(link)}"><img src="cid:cover" width="220" alt="${e(t?`The cover of “${t}”`:'The book cover')}" style="display:block;width:100%;max-width:220px;height:auto;border:0;border-radius:4px 10px 10px 4px"></a></p>`:''}
+<p style="margin:20px 0 24px"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(button)}</a></p>
+${after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
+<p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You saved this book with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
+  const strip=x=>x.replace(/<[^>]+>/g,'').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+  const text=['Hi,',strip(first),...lines.map(strip),`${button}: ${link}`,...after,'Luke\nCraven & Quill',`Unsubscribe: ${unsub}`].join('\n\n');
+  return {subject,html,text};
+}
+// One query finds who is eligible (the per-person version of this kind of check timed out on the live site).
+export async function priceDropCandidates(env){
+  await ensureCharTables(env);await env.DB.prepare(DROP_TABLE).run();
+  const rows=(await db(env,`SELECT o.id,f.email,o.amount,o.state,f.episode_id FROM customer_orders o JOIN followup_sequences f ON f.email=lower(o.email)
+    WHERE o.payment_status='unpaid' AND o.status='saved' AND o.session_id IS NULL AND json_extract(o.state,'$.repriced') IS NOT NULL AND f.consent_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM customer_orders p WHERE lower(p.email)=f.email AND p.payment_status='paid')
+    AND NOT EXISTS (SELECT 1 FROM price_drop_sends s WHERE s.email=f.email)
+    ORDER BY o.created_at DESC`).all()).results||[];
+  const out=[],seen=new Set();
+  for(const r of rows){
+    if(seen.has(r.email)||V2_SKIP.test(r.email))continue;
+    let d;try{d=JSON.parse(r.state);}catch{continue;}
+    const last=(d.repriced||[]).slice(-1)[0];if(!last||!(last.to<last.from)||last.to!==r.amount)continue;
+    if(await v2Count(env,r.email)>=V2_MAX)continue;
+    seen.add(r.email);out.push({orderId:r.id,email:r.email,names:String(d.names||''),title:String(d.story?.title||''),was:last.from,now:last.to,episode:r.episode_id});
+  }
+  return out;
+}
+// to:'owner' sends one candidate's email to the owner only and records nothing. to:'customers' sends up to `limit` per call.
+// build(candidate) comes from orders.js: the private book link and the pictures (character, cover) for that order.
+export async function sendPriceDropEmails(env,{to,owner,only=null,limit=10,build}){
+  if(!env.RESEND_API_KEY||!env.ORDER_EMAIL_FROM)return {error:'Email is not configured.'};
+  const list=(await priceDropCandidates(env)).filter(c=>!only||only.includes(c.email));
+  const out={candidates:list.length,accepted:0,unknown:0,skipped:0,sent:[]};
+  const make=async c=>{const b=await build(c);return {mail:priceDropMessage({names:c.names,title:c.title,was:c.was,now:c.now,link:b.link,unsub:unsubFor(c.episode),hasCharacter:b.hasCharacter,hasCover:b.hasCover}),attachments:b.attachments};};
+  if(to==='owner'){
+    if(!list.length)return out;const c=list[0],m=await make(c);
+    const r=await v2Send(env,{email:owner,token:c.episode,mail:{...m.mail,subject:'[Test] '+m.mail.subject},key:`drop-test-${c.episode}-${Date.now()}`,attachments:m.attachments});
+    return {...out,test:{for:c.email,names:c.names,accepted:r.accepted,pictures:m.attachments.map(a=>a.content_id)}};
+  }
+  if(to!=='customers')return {error:'Choose who receives this email.'};
+  for(const c of list.slice(0,Math.max(1,Math.min(15,limit)))){
+    if(!await v2Allowed(env,c.email)||await v2Count(env,c.email)>=V2_MAX){out.skipped++;continue;}
+    const claimed=await db(env,"INSERT INTO price_drop_sends (email,order_id,status) VALUES (?1,?2,'sending') ON CONFLICT(email) DO NOTHING RETURNING email",c.email,c.orderId).first();if(!claimed){out.skipped++;continue;}
+    let r={accepted:false,providerId:null};try{const m=await make(c);r=await v2Send(env,{email:c.email,token:c.episode,mail:m.mail,key:`drop-${c.episode}`,attachments:m.attachments});}catch{console.error('Price-drop email failed to build');}
+    await db(env,'UPDATE price_drop_sends SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4',r.accepted?'accepted':'unknown',now(),r.providerId,c.email).run();
+    out[r.accepted?'accepted':'unknown']++;out.sent.push({email:c.email,orderId:c.orderId,accepted:r.accepted});await new Promise(x=>setTimeout(x,600));
+  }
+  out.left=Math.max(0,list.length-out.sent.length-out.skipped);
   return out;
 }

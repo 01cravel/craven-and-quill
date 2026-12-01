@@ -644,3 +644,26 @@ test('owner re-prices saved books stuck on the old higher price; dry run first, 
  assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM order_audit WHERE kind='repriced'").get().n,3);
  const shown=await (await request(env,'/'+A)).json();assert.equal(shown.amount,3058);assert.equal(shown.fullPrice,false);
  r=await request(env,'/admin/reprice-saved',{confirm:true,dryRun:false},{admin:true});d=await r.json();assert.equal(d.changed.length,0,'a second run changes nothing');assert.equal(env.calls.length,0);});
+test('price-drop email: only re-priced saved books of consenting shoppers under the cap, owner test first, once each',async()=>{
+ const env=environment();connected(env);const {ensureFollowupTable}=await import('../src/followups.js');await ensureFollowupTable(env);
+ const A=(await create(env,'a4')).id;const cols=env.DB.sqlite.prepare('PRAGMA table_info(customer_orders)').all().map(c=>c.name),src=env.DB.sqlite.prepare('SELECT * FROM customer_orders WHERE id=?').get(A);
+ const copy=()=>{const id=crypto.randomUUID();env.DB.sqlite.prepare(`INSERT INTO customer_orders (${cols.join(',')}) VALUES (${cols.map(()=>'?').join(',')})`).run(...cols.map(c=>c==='id'?id:src[c]));return id;};
+ const B=copy(),C=copy(),D=copy();const stamp=new Date().toISOString();
+ const prep=(id,email,{repriced=true,consent=true}={})=>{const row=env.DB.sqlite.prepare('SELECT * FROM customer_orders WHERE id=?').get(id),d=JSON.parse(row.state);if(repriced){d.repriced=[{at:stamp,from:3958,to:3058,by:'owner'}];d.discount={code:'THANKYOU10PC',percent:10,amountPence:340,ownerGift:true};}d.art.cover=d.characters[0];env.DB.sqlite.prepare('UPDATE customer_orders SET email=?,amount=?,state=? WHERE id=?').run(email,repriced?3058:3398,JSON.stringify(d),id);
+  if(id!==A){const a=env.objects.get(`orders/${A}/${d.characters[0]}`);env.objects.set(`orders/${id}/${d.characters[0]}`,a);}
+  env.DB.sqlite.prepare('INSERT INTO followup_sequences (email,episode_id,consent_text,consent_at,created_at,updated_at) VALUES (?,?,?,?,?,?)').run(email,crypto.randomUUID(),'test',consent?stamp:null,stamp,stamp);};
+ prep(A,'gran@family.co.uk');prep(B,'capped@family.co.uk');prep(C,'said-no@family.co.uk',{consent:false});prep(D,'same-price@family.co.uk',{repriced:false});
+ const sent=[];env.fetch=async(url,opts)=>{assert.equal(url,'https://api.resend.com/emails');sent.push(JSON.parse(opts.body));return Response.json({id:'em_'+sent.length});};
+ const call=(body,extra={})=>request(env,'/admin/price-drop-emails',body,{admin:true,...extra});
+ assert.equal((await request(env,'/admin/price-drop-emails',null,{auth:false})).status,401);
+ // capped@ has already had three follow-ups (table rows as the live runs leave them)
+ let list=await (await call(null)).json();assert.deepEqual(list.candidates.map(c=>c.email).sort(),['capped@family.co.uk','gran@family.co.uk']);
+ env.DB.sqlite.prepare("INSERT INTO followup_v2 (email,stall_status,nudge_status,created_at) VALUES ('capped@family.co.uk','accepted','accepted',?)").run(stamp);env.DB.sqlite.prepare("INSERT INTO character_sends (email,status) VALUES ('capped@family.co.uk','accepted')").run();
+ list=await (await call(null)).json();assert.deepEqual(list.candidates,[{email:'gran@family.co.uk',names:'Jamie',title:story.title,was:3958,now:3058}]);
+ assert.equal((await call({confirm:true,to:'owner'},{headers:{Origin:'https://evil.test'}})).status,403);assert.equal((await call({to:'customers'})).status,400);
+ let r=await (await call({confirm:true,to:'owner'})).json();assert.equal(r.test.accepted,true);assert.deepEqual(r.test.pictures,['character','cover']);
+ assert.deepEqual(sent[0].to,['cravenluke@gmail.com']);assert.equal(sent[0].subject,'[Test] £9 off Jamie’s book, in time for Christmas');assert.match(sent[0].html,/cid:character/);assert.match(sent[0].html,/cid:cover/);assert.match(sent[0].html,/It’s now £30\.58 including UK postage \(it was £39\.58\)/);assert.match(sent[0].html,new RegExp('order\\.html\\?id='+A+'&amp;utm_source=email[^"]*#key='));assert.deepEqual(sent[0].attachments.map(a=>a.content_id),['character','cover']);assert.ok(sent[0].attachments[0].content.length>1000);
+ assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) n FROM price_drop_sends').get().n,0,'a test records nothing');
+ r=await (await call({confirm:true,to:'customers'})).json();assert.equal(r.accepted,1);assert.deepEqual(r.sent,[{email:'gran@family.co.uk',accepted:true}]);assert.deepEqual(sent[1].to,['gran@family.co.uk']);assert.equal(sent[1].subject,'£9 off Jamie’s book, in time for Christmas');assert.equal(sent[1].from,'Luke at Craven & Quill <books@example.test>');
+ assert.equal(env.DB.sqlite.prepare("SELECT status FROM price_drop_sends WHERE email='gran@family.co.uk'").get().status,'accepted');assert.equal(env.DB.sqlite.prepare("SELECT COUNT(*) n FROM order_audit WHERE kind='price_drop_email' AND order_id=?").get(A).n,1);
+ r=await (await call({confirm:true,to:'customers'})).json();assert.equal(r.candidates,0);assert.equal(sent.length,2,'never sent twice');});

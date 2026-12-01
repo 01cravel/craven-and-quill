@@ -53292,6 +53292,11 @@ async function v2Count(env2, email) {
     c = await db(env2, "SELECT 1 FROM character_sends WHERE email=?1", email).first() ? 1 : 0;
   } catch {
   }
+  try {
+    await env2.DB.prepare(DROP_TABLE).run();
+    if (await db(env2, "SELECT 1 FROM price_drop_sends WHERE email=?1 AND status<>'sending'", email).first()) c++;
+  } catch {
+  }
   return (r?.stall_status ? 1 : 0) + (r?.nudge_status ? 1 : 0) + c + (await wholeBookEmails(env2, email)).length;
 }
 function v2Message(kind, { names = "", title: title2 = "", link, unsub, today = Date.now() }) {
@@ -53324,11 +53329,11 @@ function v2Message(kind, { names = "", title: title2 = "", link, unsub, today = 
 <p style="margin:24px 0"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px Arial,sans-serif">${e(c.button)}</a></p>
 ${c.after.map(p).join("")}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
 <p style="margin:0;font:12px/1.5 Arial,sans-serif;color:#7a817e">You asked us to save your book and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
-  const strip = (x) => x.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+  const strip = (x) => x.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   const text = ["Hi,", ...c.lines.map(strip), `${c.button}: ${link}`, ...c.after.map(strip), "Luke\nCraven & Quill", `Unsubscribe: ${unsub}`].join("\n\n");
   return { subject: c.subject, html: html2, text };
 }
-async function v2Send(env2, { email, token, mail, key: key2 }) {
+async function v2Send(env2, { email, token, mail, key: key2, attachments = null }) {
   const address = String(env2.ORDER_EMAIL_FROM || "").replace(/^.*<([^>]+)>\s*$/, "$1").trim();
   const oneClick = `https://cravenandquill.com/api/orders/offer-one-click?token=${encodeURIComponent(token)}`;
   try {
@@ -53342,9 +53347,10 @@ async function v2Send(env2, { email, token, mail, key: key2 }) {
         subject: mail.subject,
         html: mail.html,
         text: mail.text,
+        ...attachments?.length ? { attachments } : {},
         headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
       }),
-      signal: AbortSignal.timeout(15e3)
+      signal: AbortSignal.timeout(attachments?.length ? 25e3 : 15e3)
     });
     const data2 = await response.json().catch(() => ({}));
     return { accepted: !!(response.ok && data2.id), providerId: data2.id || null };
@@ -53516,7 +53522,7 @@ ${lines.slice(1).map(p).join("")}
 <p style="margin:24px 0"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(name5 ? `Finish ${Np} book` : "Finish the book")}</a></p>
 ${after.map(p).join("")}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
 <p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You made a free book preview with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
-  const strip = (x) => x.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+  const strip = (x) => x.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   const text = ["Hi,", ...lines.map(strip), `${name5 ? `Finish ${Np} book` : "Finish the book"}: ${link}`, ...after, "Luke\nCraven & Quill", `Unsubscribe: ${unsub}`].join("\n\n");
   return { subject, html: html2, text };
 }
@@ -53551,6 +53557,97 @@ async function sendCharacterEmails(env2, { to, owner, only = null, days = 14, or
     out.sent.push(c.email);
     await new Promise((x) => setTimeout(x, 600));
   }
+  return out;
+}
+var DROP_TABLE = "CREATE TABLE IF NOT EXISTS price_drop_sends (email TEXT PRIMARY KEY, order_id TEXT, status TEXT NOT NULL, sent_at TEXT, provider_id TEXT)";
+var pounds = (p) => "\xA3" + (p % 100 === 0 ? String(p / 100) : (p / 100).toFixed(2));
+function priceDropMessage({ names = "", title: title2 = "", was, now: price, link, unsub, today = Date.now(), hasCharacter: hasCharacter2 = false, hasCover = false }) {
+  const name5 = String(names).trim().split(/\s+/)[0].slice(0, 40), t2 = String(title2).trim().slice(0, 120), e = escapeHtml;
+  const Np = name5 ? poss(name5) : "your", off3 = pounds(was - price), xmas = today < XMAS_LAST_ORDER, button = name5 ? `See ${Np} book` : "See your book";
+  const subject = `${off3} off ${Np} book${xmas ? ", in time for Christmas" : ""}`;
+  const first = name5 ? `This is ${e(name5)}, drawn from your photo.` : "This is the character we drew from your photo.";
+  const lines = [
+    `${name5 ? e(poss(name5)) : "The"} whole book is drawn and waiting${t2 ? `: \u201C${e(t2)}\u201D` : ""}.`,
+    `We\u2019ve just taken ${off3} off. It\u2019s now ${pounds(price)} including UK postage (it was ${pounds(was)}).`
+  ];
+  const after = [xmas ? "Order by 14 December and it arrives in time for Christmas." : "", "Want anything changed first? Just reply and I\u2019ll do it."].filter(Boolean);
+  const p = (x) => `<p style="margin:0 0 16px">${x}</p>`;
+  const html2 = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(subject)}</title></head><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
+<p style="margin:0 0 16px">Hi,</p>${p(first)}
+${hasCharacter2 ? `<p style="margin:0 0 20px"><img src="cid:character" width="300" alt="${e(name5 ? name5 + ", drawn as a storybook character" : "Your storybook character")}" style="display:block;width:100%;max-width:300px;height:auto;border:0;border-radius:8px"></p>` : ""}
+${lines.map(p).join("")}
+${hasCover ? `<p style="margin:0 0 8px"><a href="${e(link)}"><img src="cid:cover" width="220" alt="${e(t2 ? `The cover of \u201C${t2}\u201D` : "The book cover")}" style="display:block;width:100%;max-width:220px;height:auto;border:0;border-radius:4px 10px 10px 4px"></a></p>` : ""}
+<p style="margin:20px 0 24px"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(button)}</a></p>
+${after.map(p).join("")}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
+<p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You saved this book with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
+  const strip = (x) => x.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const text = ["Hi,", strip(first), ...lines.map(strip), `${button}: ${link}`, ...after, "Luke\nCraven & Quill", `Unsubscribe: ${unsub}`].join("\n\n");
+  return { subject, html: html2, text };
+}
+async function priceDropCandidates(env2) {
+  await ensureCharTables(env2);
+  await env2.DB.prepare(DROP_TABLE).run();
+  const rows = (await db(env2, `SELECT o.id,f.email,o.amount,o.state,f.episode_id FROM customer_orders o JOIN followup_sequences f ON f.email=lower(o.email)
+    WHERE o.payment_status='unpaid' AND o.status='saved' AND o.session_id IS NULL AND json_extract(o.state,'$.repriced') IS NOT NULL AND f.consent_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM customer_orders p WHERE lower(p.email)=f.email AND p.payment_status='paid')
+    AND NOT EXISTS (SELECT 1 FROM price_drop_sends s WHERE s.email=f.email)
+    ORDER BY o.created_at DESC`).all()).results || [];
+  const out = [], seen = /* @__PURE__ */ new Set();
+  for (const r of rows) {
+    if (seen.has(r.email) || V2_SKIP.test(r.email)) continue;
+    let d;
+    try {
+      d = JSON.parse(r.state);
+    } catch {
+      continue;
+    }
+    const last2 = (d.repriced || []).slice(-1)[0];
+    if (!last2 || !(last2.to < last2.from) || last2.to !== r.amount) continue;
+    if (await v2Count(env2, r.email) >= V2_MAX) continue;
+    seen.add(r.email);
+    out.push({ orderId: r.id, email: r.email, names: String(d.names || ""), title: String(d.story?.title || ""), was: last2.from, now: last2.to, episode: r.episode_id });
+  }
+  return out;
+}
+async function sendPriceDropEmails(env2, { to, owner, only = null, limit = 10, build }) {
+  if (!env2.RESEND_API_KEY || !env2.ORDER_EMAIL_FROM) return { error: "Email is not configured." };
+  const list = (await priceDropCandidates(env2)).filter((c) => !only || only.includes(c.email));
+  const out = { candidates: list.length, accepted: 0, unknown: 0, skipped: 0, sent: [] };
+  const make = async (c) => {
+    const b = await build(c);
+    return { mail: priceDropMessage({ names: c.names, title: c.title, was: c.was, now: c.now, link: b.link, unsub: unsubFor(c.episode), hasCharacter: b.hasCharacter, hasCover: b.hasCover }), attachments: b.attachments };
+  };
+  if (to === "owner") {
+    if (!list.length) return out;
+    const c = list[0], m = await make(c);
+    const r = await v2Send(env2, { email: owner, token: c.episode, mail: { ...m.mail, subject: "[Test] " + m.mail.subject }, key: `drop-test-${c.episode}-${Date.now()}`, attachments: m.attachments });
+    return { ...out, test: { for: c.email, names: c.names, accepted: r.accepted, pictures: m.attachments.map((a) => a.content_id) } };
+  }
+  if (to !== "customers") return { error: "Choose who receives this email." };
+  for (const c of list.slice(0, Math.max(1, Math.min(15, limit)))) {
+    if (!await v2Allowed(env2, c.email) || await v2Count(env2, c.email) >= V2_MAX) {
+      out.skipped++;
+      continue;
+    }
+    const claimed = await db(env2, "INSERT INTO price_drop_sends (email,order_id,status) VALUES (?1,?2,'sending') ON CONFLICT(email) DO NOTHING RETURNING email", c.email, c.orderId).first();
+    if (!claimed) {
+      out.skipped++;
+      continue;
+    }
+    let r = { accepted: false, providerId: null };
+    try {
+      const m = await make(c);
+      r = await v2Send(env2, { email: c.email, token: c.episode, mail: m.mail, key: `drop-${c.episode}`, attachments: m.attachments });
+    } catch {
+      console.error("Price-drop email failed to build");
+    }
+    await db(env2, "UPDATE price_drop_sends SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4", r.accepted ? "accepted" : "unknown", now(), r.providerId, c.email).run();
+    out[r.accepted ? "accepted" : "unknown"]++;
+    out.sent.push({ email: c.email, orderId: c.orderId, accepted: r.accepted });
+    await new Promise((x) => setTimeout(x, 600));
+  }
+  out.left = Math.max(0, list.length - out.sent.length - out.skipped);
   return out;
 }
 
@@ -54614,6 +54711,35 @@ You can stop offer emails here: ${unsubscribe}`;
       const b2 = await req.json().catch(() => ({}));
       requireThat(b2.confirm === true, "Confirm the re-price.");
       return reply(await repriceSavedBooks(env2, { dryRun: b2.dryRun !== false, actor: "cravenluke@gmail.com" }));
+    }
+    if (path === "/api/orders/admin/price-drop-emails") {
+      requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
+      if (req.method === "GET") return reply({ candidates: (await priceDropCandidates(env2)).map((c) => ({ email: c.email, names: c.names, title: c.title, was: c.was, now: c.now })) });
+      requireThat(req.method === "POST" && req.headers.get("origin") === url.origin, "Reload this page before sending.", 403);
+      const b2 = await req.json().catch(() => ({}));
+      requireThat(b2.confirm === true && ["owner", "customers"].includes(b2.to), "Choose who receives this email.");
+      const build = async (c) => {
+        const o2 = await get(env2, c.orderId), d = o2.data, pics = [];
+        const ext = (t2) => t2 === "image/png" ? "png" : t2 === "image/webp" ? "webp" : "jpg";
+        const add = async (key2, name5) => {
+          if (!key2) return;
+          try {
+            const a = await assetRead(env2, o2, key2);
+            let bin = "";
+            const u = new Uint8Array(a.bytes);
+            for (let i4 = 0; i4 < u.length; i4 += 32768) bin += String.fromCharCode(...u.subarray(i4, i4 + 32768));
+            pics.push({ filename: name5 + "." + ext(a.type), content: btoa(bin), content_id: name5 });
+          } catch {
+          }
+        };
+        await add(d.characters?.[0], "character");
+        await add(d.peekWeb?.cover || d.art?.cover, "cover");
+        return { link: `https://cravenandquill.com/order.html?id=${o2.id}&utm_source=email&utm_medium=email&utm_campaign=followup_v2&utm_content=price_drop#key=${await privateKey(env2, d.privateKey, true)}`, attachments: pics, hasCharacter: pics.some((x) => x.content_id === "character"), hasCover: pics.some((x) => x.content_id === "cover") };
+      };
+      const r = await sendPriceDropEmails(env2, { to: b2.to, owner: "cravenluke@gmail.com", only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, limit: Number(b2.limit) || 10, build });
+      requireThat(!r.error, r.error || "", 503);
+      for (const x of r.sent || []) await audit(env2, x.orderId, "price_drop_email", "cravenluke@gmail.com", { sent: x.accepted });
+      return reply({ ...r, sent: (r.sent || []).map((x) => ({ email: x.email, accepted: x.accepted })) });
     }
     if (path === "/api/orders/admin/character-emails") {
       requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
