@@ -1574,3 +1574,10 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
  .step[data-step="1"] .start-example figcaption{max-width:none;font-size:.95rem}
  .step[data-step="1"] .hardback{width:clamp(190px,calc((var(--app-height,100dvh) - 480px - min(8.27vw,37.5px))*1.16),350px)}
 }
+/* 1 Dec 2026 (Luke, on his phone): "the CTA is not even visible, I need to scroll. It should be a fixed footer."
+   On the Meet-the-character screen the Draw button sat under a tall picture. On phones it now sits in the bottom bar,
+   beside the back button, like Continue does on every other step. */
+@media(max-width:780px){
+ .meet-go{position:fixed;left:80px;right:16px;bottom:max(12px,env(safe-area-inset-bottom));z-index:36;width:auto;max-width:none;min-height:54px;margin:0;padding:0 18px}
+ .meet-note{margin-top:0}
+}
