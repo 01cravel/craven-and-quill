@@ -1558,7 +1558,11 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 @media(min-width:781px){
  .step[data-step="1"] .start-example{flex-direction:row;justify-content:center;gap:14px;margin:0 auto 14px;text-align:left}
  .step[data-step="1"] .start-example-pics img{height:64px}
- .step[data-step="1"] .hardback{margin-bottom:18px;width:clamp(260px,max(calc((100vh - 570px)*1.16),min(calc((100vh - 514px)*1.16),330px)),420px)}
+ /* The heading sits on one line and the book takes the height left over, so the rating, the price and the
+    free-preview line all stay above the pinned Continue button (they were hidden behind it on laptops). */
+ .step[data-step="1"] h1{font-size:2.5rem;white-space:nowrap;margin:0 0 12px}
+ .step[data-step="1"] .hardback{margin-bottom:18px;width:clamp(200px,calc((100vh - 556px)*1.16),420px)}
+ .step[data-step="1"] .proof{justify-content:center;text-align:center}
 }
 /* Tall phones have room for bigger pictures with the line underneath. */
 @media(max-width:780px) and (min-height:790px){

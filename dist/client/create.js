@@ -267,12 +267,7 @@ function quillDesk(){
   return()=>{quillRun++;desk.hidden=true;};
 }
 
-// Size page: a hardback book with their character on the cover, sized to the chosen format.
-function updateHardback(){const book=$('#hardback');if(!book)return;const size=$('input[name="product"]:checked')?.value||'a4';book.dataset.size=size;
-  $('#hb-art').src=state.characterImages[0]||'assets/storybook.webp';$('#hb-name').textContent=(fullNames()||'Someone special').toUpperCase();$('#hb-title').textContent=$('#live-title').textContent||'';
-  $('#hb-caption').textContent=size==='a5'?'A5 hardback, 14.8 × 21 cm':'A4 hardback, 21 × 29.7 cm';
-  const label=$('#hb-name').textContent,w=size==='a5'?(innerWidth<=560?84:100):(innerWidth<=560?116:140);$('#hb-name').style.fontSize=Math.max(8,Math.min(22,w*.8/(Math.max(4,label.length)*.68)))+'px';}
-document.querySelectorAll('input[name="product"]').forEach(r=>r.addEventListener('change',updateHardback));
+// (1 Dec 2026) The old size-page book drawing was removed: its leftover code threw an error each time a shopper switched A4/A5.
 
 // Delivery: send straight to the child or to the buyer first. Prefills the child's name when sending to them.
 function updateSendTo(entering){const to=$('input[name="send-to"]:checked')?.value||'them',field=$('#recipient-name'),child=fullNames();

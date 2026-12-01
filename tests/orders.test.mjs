@@ -282,7 +282,7 @@ test('one final approval releases only the customer-approved live proof',async()
  assert.equal(r.status,200);o=await r.json();assert.equal(o.status,'submitted');assert.equal(o.release.proofHash,o.proof.hash);assert.equal(env.calls.filter(x=>x.url.endsWith('/orders')).length,1);
 });
 
-test('owner test code makes a £2 book only for the owner email, and that book can still be released to print',async()=>{const realHash=OWNER_TEST.codeHash;OWNER_TEST.codeHash=await sha('CQTESTCODE01');try{
+test('owner test code makes a £2 book only for the owner email, and that book can still be released to print',async()=>{const realHash=OWNER_TEST.codeHash,liveExpiry=OWNER_TEST.expiresAt;OWNER_TEST.codeHash=await sha('CQTESTCODE01');OWNER_TEST.expiresAt='2999-01-01T00:00:00Z';try{
  const env=environment(),{id}=await create(env);connected(env);env.orderId=id;
  let o=await state(env,id);assert.equal((await request(env,'/'+id+'/apply-offer',{revision:o.revision,code:'CQTESTCODE01'})).status,409);
  env.DB.sqlite.prepare('UPDATE customer_orders SET email=? WHERE id=?').run(OWNER_TEST.email,id);o=await state(env,id);
@@ -294,7 +294,7 @@ test('owner test code makes a £2 book only for the owner email, and that book c
  await paid(env,id);o=await approveBoth(env,id);liveFetch(env);const base=env.fetch;env.fetch=async(url,opts)=>{const res=await base(url,opts);if(url.includes('/checkout/sessions/')||url.includes('/payment_intents/'))return Response.json(JSON.parse(JSON.stringify(await res.json()).replaceAll('2898','200')));return res;};
  r=await request(env,'/'+id+'/submit',{revision:o.revision,confirm:true,proofHash:o.proof.hash,maxCostPence:PRODUCTS.a5.pricePence+1},{admin:true});assert.equal(r.status,409);assert.equal(env.calls.filter(x=>x.url.endsWith('/orders')).length,0);
  r=await request(env,'/'+id+'/submit',{revision:o.revision,confirm:true,proofHash:o.proof.hash,maxCostPence:2000},{admin:true});assert.equal(r.status,200);assert.equal(env.calls.filter(x=>x.url.endsWith('/orders')).length,1);
-}finally{OWNER_TEST.codeHash=realHash;}});
+}finally{OWNER_TEST.codeHash=realHash;OWNER_TEST.expiresAt=liveExpiry;}});
 
 for(const provider of ['stripe','ziina'])test(`${provider}: live conversion survives closed browser, webhook retries and tracking failure`,async()=>{
  const {adFeed,AD_CONSENT_VERSION}=await import('../dist/server/ad-measurement.js');
