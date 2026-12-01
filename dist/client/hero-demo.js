@@ -65,7 +65,7 @@
    leaf.style.transform=turned?`translateZ(${(i+1)*GAP}px) rotateY(-180deg)`:`translateZ(${BLOCK+(n-i)*GAP}px) rotateY(0deg)`;});
  };
  let book=null;
- const sizeBook=()=>{const pw=Math.round(Math.min(stage.clientWidth*.28,stage.clientHeight*.3,200))+'px';bookHost.style.setProperty('--pw',pw);book?.style.setProperty('--pw',pw);};
+ const sizeBook=()=>{const pw=Math.round(Math.min(stage.clientWidth*.31,stage.clientHeight*.34,200))+'px';bookHost.style.setProperty('--pw',pw);book?.style.setProperty('--pw',pw);};
  new ResizeObserver(sizeBook).observe(stage);
 
  // ---- The loop. It only runs while the hero is on screen and the tab is visible. ----
