@@ -53587,7 +53587,12 @@ ${after.map(p).join("")}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p
 async function priceDropCandidates(env2) {
   await ensureCharTables(env2);
   await env2.DB.prepare(DROP_TABLE).run();
-  const rows = (await db(env2, `SELECT o.id,f.email,o.amount,o.state,f.episode_id FROM customer_orders o JOIN followup_sequences f ON f.email=lower(o.email)
+  const had = (k) => `(CASE WHEN json_extract(x.state,'$.emails.${k}.sent') AND json_extract(x.state,'$.emails.${k}.at') IS NOT NULL THEN 1 ELSE 0 END)`;
+  const rows = (await db(env2, `SELECT o.id,f.email,o.amount,o.state,f.episode_id,
+      (SELECT (CASE WHEN v.stall_status IS NOT NULL THEN 1 ELSE 0 END)+(CASE WHEN v.nudge_status IS NOT NULL THEN 1 ELSE 0 END) FROM followup_v2 v WHERE v.email=f.email) AS v2,
+      EXISTS (SELECT 1 FROM character_sends c WHERE c.email=f.email) AS chr,
+      (SELECT COALESCE(SUM(${had("preview")}+${had("rescue")}),0) FROM customer_orders x WHERE lower(x.email)=f.email AND x.payment_status='unpaid') AS whole
+    FROM customer_orders o JOIN followup_sequences f ON f.email=lower(o.email)
     WHERE o.payment_status='unpaid' AND o.status='saved' AND o.session_id IS NULL AND json_extract(o.state,'$.repriced') IS NOT NULL AND f.consent_at IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM customer_orders p WHERE lower(p.email)=f.email AND p.payment_status='paid')
@@ -53596,6 +53601,7 @@ async function priceDropCandidates(env2) {
   const out = [], seen = /* @__PURE__ */ new Set();
   for (const r of rows) {
     if (seen.has(r.email) || V2_SKIP.test(r.email)) continue;
+    if ((Number(r.v2) || 0) + (Number(r.chr) || 0) + (Number(r.whole) || 0) >= V2_MAX) continue;
     let d;
     try {
       d = JSON.parse(r.state);
@@ -53604,7 +53610,6 @@ async function priceDropCandidates(env2) {
     }
     const last2 = (d.repriced || []).slice(-1)[0];
     if (!last2 || !(last2.to < last2.from) || last2.to !== r.amount) continue;
-    if (await v2Count(env2, r.email) >= V2_MAX) continue;
     seen.add(r.email);
     out.push({ orderId: r.id, email: r.email, names: String(d.names || ""), title: String(d.story?.title || ""), was: last2.from, now: last2.to, episode: r.episode_id });
   }
@@ -53626,10 +53631,6 @@ async function sendPriceDropEmails(env2, { to, owner, only = null, limit = 10, b
   }
   if (to !== "customers") return { error: "Choose who receives this email." };
   for (const c of list.slice(0, Math.max(1, Math.min(15, limit)))) {
-    if (!await v2Allowed(env2, c.email) || await v2Count(env2, c.email) >= V2_MAX) {
-      out.skipped++;
-      continue;
-    }
     const claimed = await db(env2, "INSERT INTO price_drop_sends (email,order_id,status) VALUES (?1,?2,'sending') ON CONFLICT(email) DO NOTHING RETURNING email", c.email, c.orderId).first();
     if (!claimed) {
       out.skipped++;

@@ -797,10 +797,16 @@ ${after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p
   const text=['Hi,',strip(first),...lines.map(strip),`${button}: ${link}`,...after,'Luke\nCraven & Quill',`Unsubscribe: ${unsub}`].join('\n\n');
   return {subject,html,text};
 }
-// One query finds who is eligible (the per-person version of this kind of check timed out on the live site).
+// One query finds who is eligible AND how many follow-ups each has had. Every extra database question costs about a
+// third of a second on the live site, so asking per person made a batch take minutes (the first test took ~100s).
 export async function priceDropCandidates(env){
   await ensureCharTables(env);await env.DB.prepare(DROP_TABLE).run();
-  const rows=(await db(env,`SELECT o.id,f.email,o.amount,o.state,f.episode_id FROM customer_orders o JOIN followup_sequences f ON f.email=lower(o.email)
+  const had=k=>`(CASE WHEN json_extract(x.state,'$.emails.${k}.sent') AND json_extract(x.state,'$.emails.${k}.at') IS NOT NULL THEN 1 ELSE 0 END)`;
+  const rows=(await db(env,`SELECT o.id,f.email,o.amount,o.state,f.episode_id,
+      (SELECT (CASE WHEN v.stall_status IS NOT NULL THEN 1 ELSE 0 END)+(CASE WHEN v.nudge_status IS NOT NULL THEN 1 ELSE 0 END) FROM followup_v2 v WHERE v.email=f.email) AS v2,
+      EXISTS (SELECT 1 FROM character_sends c WHERE c.email=f.email) AS chr,
+      (SELECT COALESCE(SUM(${had('preview')}+${had('rescue')}),0) FROM customer_orders x WHERE lower(x.email)=f.email AND x.payment_status='unpaid') AS whole
+    FROM customer_orders o JOIN followup_sequences f ON f.email=lower(o.email)
     WHERE o.payment_status='unpaid' AND o.status='saved' AND o.session_id IS NULL AND json_extract(o.state,'$.repriced') IS NOT NULL AND f.consent_at IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
     AND NOT EXISTS (SELECT 1 FROM customer_orders p WHERE lower(p.email)=f.email AND p.payment_status='paid')
@@ -809,9 +815,9 @@ export async function priceDropCandidates(env){
   const out=[],seen=new Set();
   for(const r of rows){
     if(seen.has(r.email)||V2_SKIP.test(r.email))continue;
+    if((Number(r.v2)||0)+(Number(r.chr)||0)+(Number(r.whole)||0)>=V2_MAX)continue;// same count as v2Count, done in the query
     let d;try{d=JSON.parse(r.state);}catch{continue;}
     const last=(d.repriced||[]).slice(-1)[0];if(!last||!(last.to<last.from)||last.to!==r.amount)continue;
-    if(await v2Count(env,r.email)>=V2_MAX)continue;
     seen.add(r.email);out.push({orderId:r.id,email:r.email,names:String(d.names||''),title:String(d.story?.title||''),was:last.from,now:last.to,episode:r.episode_id});
   }
   return out;
@@ -830,7 +836,6 @@ export async function sendPriceDropEmails(env,{to,owner,only=null,limit=10,build
   }
   if(to!=='customers')return {error:'Choose who receives this email.'};
   for(const c of list.slice(0,Math.max(1,Math.min(15,limit)))){
-    if(!await v2Allowed(env,c.email)||await v2Count(env,c.email)>=V2_MAX){out.skipped++;continue;}
     const claimed=await db(env,"INSERT INTO price_drop_sends (email,order_id,status) VALUES (?1,?2,'sending') ON CONFLICT(email) DO NOTHING RETURNING email",c.email,c.orderId).first();if(!claimed){out.skipped++;continue;}
     let r={accepted:false,providerId:null};try{const m=await make(c);r=await v2Send(env,{email:c.email,token:c.episode,mail:m.mail,key:`drop-${c.episode}`,attachments:m.attachments});}catch{console.error('Price-drop email failed to build');}
     await db(env,'UPDATE price_drop_sends SET status=?1,sent_at=?2,provider_id=?3 WHERE email=?4',r.accepted?'accepted':'unknown',now(),r.providerId,c.email).run();
