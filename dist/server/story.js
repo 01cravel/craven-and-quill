@@ -11,7 +11,7 @@ export function validStory(value){
   const title=plain(value.title,120),synopsis=plain(value.synopsis,600);
   if(!title||!synopsis||!Array.isArray(value.spreads)||value.spreads.length!==10)return null;
   const spreads=value.spreads.map((spread,index)=>{
-    const text=plain(spread?.text,TEXT_LIMIT),image_scene=plain(spread?.image_scene,800);
+    const text=plain(spread?.text,TEXT_LIMIT),image_scene=plain(spread?.image_scene,1400);
     return text&&image_scene?{number:index+1,text,image_scene}:null;
   });
   return spreads.every(Boolean)?{title,synopsis,spreads}:null;

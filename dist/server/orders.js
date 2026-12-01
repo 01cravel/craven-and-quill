@@ -53660,7 +53660,7 @@ function validStory(value) {
   const title2 = plain(value.title, 120), synopsis = plain(value.synopsis, 600);
   if (!title2 || !synopsis || !Array.isArray(value.spreads) || value.spreads.length !== 10) return null;
   const spreads = value.spreads.map((spread, index) => {
-    const text = plain(spread?.text, TEXT_LIMIT), image_scene = plain(spread?.image_scene, 800);
+    const text = plain(spread?.text, TEXT_LIMIT), image_scene = plain(spread?.image_scene, 1400);
     return text && image_scene ? { number: index + 1, text, image_scene } : null;
   });
   return spreads.every(Boolean) ? { title: title2, synopsis, spreads } : null;
@@ -55195,7 +55195,7 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
     if (action === "set-art-budget") {
       requireThat(b.confirm === true && editable(o), "This book cannot be changed now.", 409);
       const budget = Number(b.artBudget);
-      requireThat(Number.isInteger(budget) && budget >= (o.data.artAttempts || 0) && budget <= 44, "Choose a limit up to 44 illustration requests.");
+      requireThat(Number.isInteger(budget) && budget >= (o.data.artAttempts || 0) && budget <= 80, "Choose a limit up to 80 illustration requests.");
       o.data.artBudget = budget;
       await audit(env2, id, "art_budget_changed", actor, { budget });
       return reply(publicOrder(await save(env2, o, o.data), true));
@@ -55204,7 +55204,7 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       requireThat(editable(o), "This book cannot be changed now.", 409);
       const index = Number(b.page);
       requireThat(Number.isInteger(index) && index >= 0 && index < 10, "Choose a story scene.");
-      const text = safeText(b.text, 1500), imageScene = safeText(b.imageScene, 800);
+      const text = safeText(b.text, 1500), imageScene = safeText(b.imageScene, 1400);
       const story = { ...o.data.story, spreads: o.data.story.spreads.map((s, i4) => i4 === index ? { ...s, text, image_scene: imageScene } : s) };
       requireThat(validStory(story), "Complete the page text and illustration scene.");
       archiveContent(o, "page_edited", actor);
@@ -55337,7 +55337,7 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
     if (action === "fix-picture") {
       requireThat(isAdmin, "Owner access required.", 403);
       const index = b.page === "cover" || b.page === "back" ? b.page : Number(b.page);
-      const instruction = safeText(b.instruction, 600);
+      const instruction = safeText(b.instruction, 1e3);
       requireThat(instruction.length >= 10, "Say what to change in the picture.");
       const match = b.match === "cover" || b.match === "back" ? b.match : b.match === void 0 || b.match === null || b.match === "" ? null : Number(b.match);
       requireThat(match === null || match === "cover" || match === "back" || Number.isInteger(match) && match >= 0 && match < 10, "Choose a valid picture to match.");
