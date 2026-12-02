@@ -13,7 +13,7 @@
 (()=>{try{const id=new URLSearchParams(location.search).get('id')||'';if(!/^[a-f0-9-]{36}$/.test(id))return;let key=new URLSearchParams(location.hash.slice(1)).get('key')||'';if(!key){try{key=sessionStorage.getItem('cq-book-key-'+id)||'';}catch{}}const headers=key?{Authorization:'Bearer '+key}:{},at='/api/orders/'+id;window.cqBoot={order:fetch(at,{headers}).then(async r=>({ok:r.ok,data:await r.json()})).catch(()=>null),cover:fetch(at+'/file?peek=cover',{headers}).then(r=>r.ok?r.blob():null).catch(()=>null),catalog:fetch('/api/orders/catalog').then(r=>r.ok?r.json():null).catch(()=>null)};}catch{}})();
 </script>
 <link rel="stylesheet" href="/orders.css?v=peek-4">
-<link rel="stylesheet" href="/saved-book.css?v=5">
+<link rel="stylesheet" href="/saved-book.css?v=6">
 </head>
 <body class="is-opening">
 <header><a href="/">Craven &amp; Quill</a><span id="head-note">Your private book</span></header>
@@ -87,6 +87,7 @@
       <p class="sb-error" id="sb-error" role="alert"></p>
       <button type="submit" class="sb-cta sb-paybtn" id="sb-paybtn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span id="sb-paybtn-text">Pay</span></button>
     </form>
+    <p class="sb-proof sb-proof-pay"><span class="sb-stars" aria-hidden="true"></span><b>4.9</b><span class="sb-vh">out of 5 rating,</span><span class="sb-rule" aria-hidden="true"></span><span>3,000+ of our books sold</span></p>
     <div class="sb-trust" aria-label="How payment works">
       <p class="sb-trust-head"><b>Secure checkout.</b> Pay by card, Apple Pay or Google Pay, charged in pounds.</p>
       <ul class="sb-marks" aria-label="Accepted payments"><li class="mark-visa">VISA</li><li class="mark-mc"><i></i><i></i><span>Mastercard</span></li><li class="mark-apple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.8zM14.1 5.8c.6-.8 1.1-1.9 1-3-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>Pay</li><li class="mark-gpay"><b>G</b>Pay</li></ul>
