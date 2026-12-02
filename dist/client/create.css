@@ -1522,13 +1522,6 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 
 /* 1 Dec 2026: the first screen shows what the ad promised. A real photo beside the storybook picture drawn
    from it, then the price and our Christmas order date under the rating. Real pictures only, never tilted. */
-.start-example{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 auto 18px;text-align:center}
-.start-example-pics{display:flex;align-items:center;justify-content:center;gap:10px}
-.start-example-pics img{display:block;flex:none;height:84px;width:auto;border-radius:10px}
-.start-example-photo{border:3px solid #fff;box-shadow:0 0 0 1px rgba(23,51,44,.12),0 8px 16px -8px rgba(23,51,44,.42)}
-.start-example-art{box-shadow:0 8px 16px -10px rgba(23,51,44,.45)}
-.start-example-arrow{flex:none;width:20px;height:20px;fill:none;stroke:#b08a3e;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.start-example figcaption{font-size:.95rem;font-weight:500;line-height:1.35;color:var(--ink);text-wrap:balance}
 .start-offer{margin:8px 0 0;font-size:.9rem;line-height:1.4;color:var(--muted);text-align:center}
 .start-offer b{font-weight:600;color:var(--ink)}
 .start-offer>b,.start-offer>span{white-space:nowrap}
@@ -1536,12 +1529,6 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 /* Phone: pictures and line side by side so the book, the name box and the button stay in the first view.
    The group is centred in the space above the pinned button, and the book gives up a little height. */
 @media(max-width:780px){
- .step[data-step="1"] .start-example{flex:none;flex-direction:row;justify-content:center;gap:12px;margin:0 auto 12px;text-align:left}
- .step[data-step="1"] .start-example-pics{gap:7px}
- .step[data-step="1"] .start-example-pics img{height:48px;border-radius:8px}
- .step[data-step="1"] .start-example-photo{border-width:2px}
- .step[data-step="1"] .start-example-arrow{width:14px;height:14px}
- .step[data-step="1"] .start-example figcaption{flex:0 1 auto;min-width:0;max-width:10.6em;font-size:.9rem}
  .step[data-step="1"] h1{margin:0 0 12px}
  /* The book takes the height left over: 419px is everything else on this screen, plus the heading, which grows with the width. */
  .step[data-step="1"] .hardback{margin:0 auto 10px;width:clamp(190px,calc((var(--app-height,100dvh) - 419px - min(8.27vw,37.5px))*1.16),350px)}
@@ -1551,13 +1538,10 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
  .step[data-step="1"] .start-promise{margin:6px 0 0;font-size:clamp(.8rem,calc((100vw - 54px)*.0462),.92rem)}
  body[data-step="1"] .step[data-step="1"].active{padding-bottom:62px}
  /* While the name is being typed the keyboard takes half the screen: the example steps aside for the book and the box. */
- body.naming .step[data-step="1"] .start-example{display:none}
 }
 /* Desktop: pictures and line share one row above the heading. The book gives up height on shorter windows so the
    name box stays above the button, and a little more where that also brings the rating and the price into view. */
 @media(min-width:781px){
- .step[data-step="1"] .start-example{flex-direction:row;justify-content:center;gap:14px;margin:0 auto 14px;text-align:left}
- .step[data-step="1"] .start-example-pics img{height:64px}
  /* The heading sits on one line and the book takes the height left over, so the rating, the price and the
     free-preview line all stay above the pinned Continue button (they were hidden behind it on laptops). */
  .step[data-step="1"] h1{font-size:2.5rem;white-space:nowrap;margin:0 0 12px}
@@ -1566,12 +1550,6 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 }
 /* Tall phones have room for bigger pictures with the line underneath. */
 @media(max-width:780px) and (min-height:790px){
- .step[data-step="1"] .start-example{flex-direction:column;gap:8px;margin:0 auto 16px;text-align:center}
- .step[data-step="1"] .start-example-pics{gap:10px}
- .step[data-step="1"] .start-example-pics img{height:76px;border-radius:10px}
- .step[data-step="1"] .start-example-photo{border-width:3px}
- .step[data-step="1"] .start-example-arrow{width:18px;height:18px}
- .step[data-step="1"] .start-example figcaption{max-width:none;font-size:.95rem}
  .step[data-step="1"] .hardback{width:clamp(190px,calc((var(--app-height,100dvh) - 480px - min(8.27vw,37.5px))*1.16),350px)}
 }
 /* 1 Dec 2026 (Luke, on his phone): "the CTA is not even visible, I need to scroll. It should be a fixed footer."
@@ -1619,3 +1597,14 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 /* The reason Pay stopped, right above the Pay button (1 Dec 2026). */
 .pay-bar-note{grid-column:1/-1;order:-2;margin:0 0 2px;padding:10px 14px;border-radius:12px;background:#fff3d6;color:var(--ink);font-size:.92rem;line-height:1.35;font-weight:600;text-align:center}
 .pay-bar-note[hidden]{display:none}
+.step[data-step="1"] .start-title{max-width:13em;margin:0 auto 10px;font-size:clamp(1.45rem,6.6vw,2rem);line-height:1.08;text-align:center;white-space:normal;text-wrap:balance}
+@media(max-height:600px){.step[data-step="1"] .start-title{font-size:1.3rem;margin-bottom:6px}}
+.hardback .hb-example{justify-content:center}
+.hardback .hb-left.hb-example{gap:7%}
+.start-example-snap{display:block;width:66%;padding:4% 4% 9%;background:#fff;box-shadow:0 0 0 1px rgba(23,51,44,.1),0 10px 16px -8px rgba(40,30,10,.5)}
+.start-example-photo{display:block;width:100%;height:auto}
+.start-example-cap{font:italic clamp(.56rem,2.6vw,.8rem)/1.2 Story,Georgia,serif;color:#5b6b65;max-width:92%;text-align:center;text-wrap:balance}
+.start-example-art{display:block;width:100%;height:auto;margin:0 0 7%;border-radius:3px;box-shadow:0 6px 12px -8px rgba(40,30,10,.55)}
+.hb-example .hb-for{margin:0 0 2%;font-size:clamp(.6rem,2.7vw,.8rem)}
+.hb-example .hb-name{font-size:clamp(1.15rem,6.2vw,1.9rem)}
+@media(min-width:781px){.step[data-step="1"] .start-title{font-size:2.6rem;margin-bottom:16px}}

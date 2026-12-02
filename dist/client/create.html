@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
   <link rel="preload" href="assets/story-serif.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="create.css?v=flow7-6">
+  <link rel="stylesheet" href="create.css?v=flow7-7">
 </head>
 <body>
   <a class="skip" href="#maker">Skip to story maker</a>
@@ -45,22 +45,14 @@
     <section class="step-panel">
       <form id="story-maker" novalidate>
         <section class="step active" data-step="1" aria-labelledby="step-1-title">
-          <figure class="start-example">
-            <span class="start-example-pics">
-              <img class="start-example-photo" src="assets/example-photo.webp" width="250" height="300" alt="A child’s photo" decoding="async">
-              <svg class="start-example-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M14 6l6 6-6 6"/></svg>
-              <img class="start-example-art" src="assets/example-character.webp" width="600" height="440" alt="The same child drawn as the hero of a storybook page" decoding="async">
-            </span>
-            <figcaption>One photo becomes their own storybook.</figcaption>
-          </figure>
-          <h1 id="step-1-title">Who is this book for?</h1>
+          <h1 id="step-1-title" class="start-title">Their photo becomes their own storybook</h1>
           <p id="starting-story" hidden></p>
-          <figure class="hardback" id="hardback" aria-label="The first page of their hardback, showing the name you type">
+          <figure class="hardback" id="hardback" aria-label="An example: one photo of a child, and the same child drawn in their hardback above the name you type">
             <img class="hb-art" src="assets/open-hardback.webp?v=1" width="760" height="653" alt="" decoding="async" fetchpriority="high">
-            <div class="hb-left" aria-hidden="true"><span class="hb-plate"><img src="assets/logo-mark-on-white.png?v=gold-alpha-20261026" width="420" height="401" alt=""></span></div>
-            <div class="hb-right"><p class="hb-for">A story just for</p><strong class="hb-name empty" id="hb-name">Their name</strong><span class="hb-flourish" aria-hidden="true"></span><p class="hb-hero">the hero of every page</p></div>
+            <div class="hb-left hb-example"><span class="start-example-snap"><img class="start-example-photo" src="assets/example-photo.webp" width="250" height="300" alt="A child’s photo" decoding="async"></span><span class="start-example-cap">One photo of them</span></div>
+            <div class="hb-right hb-example"><img class="start-example-art" src="assets/example-character.webp" width="600" height="440" alt="The same child drawn as the hero of a storybook page" decoding="async"><p class="hb-for">A story just for</p><strong class="hb-name empty" id="hb-name">Their name</strong></div>
           </figure>
-          <div class="hb-field"><label class="hb-label" for="names">Their first name</label>
+          <div class="hb-field"><label class="hb-label" for="names">Who is it for? Their first name</label>
           <input id="names" enterkeyhint="next" name="names" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Type it here" required>
           <p class="proof"><span class="proof-stars" aria-hidden="true"></span><b>4.9</b><span class="visually-hidden">out of 5 rating,</span><span class="proof-rule" aria-hidden="true"></span><span>3,000+ of our books sold</span></p>
           <p class="start-offer"><b>Hardback from <span data-from-price>£24.99</span>.</b> <span id="start-xmas" hidden>Order by 14 Dec for Christmas.</span></p>

@@ -6,19 +6,19 @@ const read=name=>readFileSync(new URL('../dist/client/'+name,import.meta.url),'u
 const html=read('create.html'),source=read('create.js'),css=read('create.css');
 const first=html.slice(html.indexOf('data-step="1"'),html.indexOf('data-step="9"'));
 
-test('first screen shows a real photo-to-character example, the price and everything that was already there',()=>{
- const example=first.indexOf('class="start-example"'),heading=first.indexOf('Who is this book for?');
- assert.ok(example>0&&example<heading,'the example sits above the heading');
- assert.match(first,/<img class="start-example-photo" src="assets\/example-photo\.webp"[^>]*alt="[^"]+"/);
- assert.match(first,/<img class="start-example-art" src="assets\/example-character\.webp"[^>]*alt="[^"]+"/);
- assert.match(first,/<figcaption>One photo becomes their own storybook\.<\/figcaption>/);
+test('first screen shows a real photo-to-character example inside the book, the price and everything that was already there',()=>{
+ const book=first.slice(first.indexOf('class="hardback"'),first.indexOf('class="hb-field"')),heading=first.indexOf('Their photo becomes their own storybook');
+ assert.ok(heading>0&&heading<first.indexOf('class="hardback"'),'the promise is the heading, above the book');
+ assert.match(book,/<img class="start-example-photo" src="assets\/example-photo\.webp"[^>]*alt="[^"]+"/,'the child photo sits on the left page');
+ assert.match(book,/<img class="start-example-art" src="assets\/example-character\.webp"[^>]*alt="[^"]+"/,'the drawn page sits on the right page');
+ assert.ok(book.indexOf('start-example-art')<book.indexOf('id="hb-name"'),'the typed name sits under the drawing');
+ assert.ok(!first.includes('logo-mark-on-white'),'the book is never blank');
  // The Christmas date starts hidden, so it can never show after the date if the script fails to load.
  assert.match(first,/<p class="start-offer"><b>Hardback from <span data-from-price>£24\.99<\/span>\.<\/b> <span id="start-xmas" hidden>Order by 14 Dec for Christmas\.<\/span><\/p>/);
  for(const kept of ['assets/open-hardback.webp','id="hb-name"','id="names"','3,000+ of our books sold','<b>Free preview.</b> About 2 minutes. No card needed.','data-next="9"'])assert.ok(first.includes(kept),kept+' is still on the first screen');
  assert.ok(first.indexOf('class="proof"')<first.indexOf('class="start-offer"')&&first.indexOf('class="start-offer"')<first.indexOf('class="start-promise"'),'price sits between the rating and the free-preview line');
- const rules=css.slice(css.indexOf('.start-example{'));
+ const rules=css.slice(css.indexOf('.start-title{max-width'));
  assert.doesNotMatch(rules,/\.start-[a-z-]+[^{}]*\{[^}]*(rotate|skew|perspective)/,'the example pictures are never tilted');
- assert.match(rules,/body\.naming \.step\[data-step="1"\] \.start-example\{display:none\}/,'the example steps aside while the name is typed on a phone');
 });
 
 test('first screen price follows the cheapest book in the live catalogue and keeps the default if none loads',async()=>{
