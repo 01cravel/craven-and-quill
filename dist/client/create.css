@@ -1036,9 +1036,28 @@ body.hold-on .app-header>.save-note{background:#2a2a2a;color:#fff}
 .page-preview-heading .trust-top{justify-content:flex-start;margin:8px 0 0;font-size:.8rem}
 .page-preview-heading .trust-top svg{width:24px;height:24px;padding:5px}
 .page-preview-heading .trust-top,.page-preview-heading .trust-top span{white-space:normal}
-/* Delivery page in two screens: who it goes to, then the address and payment. */
-.step[data-step="11"]:not([data-stage="where"]) :is(.pay-where,#join-launch,#back-who),
-.step[data-step="11"][data-stage="where"] :is(.pay-who,#to-address,.back[data-back]){display:none!important}
+/* Delivery page in three screens (4 Dec 2026, Luke): who it goes to, then the address, then "Ready to order"
+   with their own cover, the total, the price hold and Pay. Shoppers typed their address and left at the old
+   combined screen, which never showed the book they were paying for. */
+.step[data-step="11"]:not([data-stage="where"]):not([data-stage="review"]) :is(.pay-where,#join-launch,#back-who,#back-where,#to-review),
+.step[data-step="11"][data-stage="where"] :is(.pay-who,#to-address,.back[data-back],#back-where,#join-launch,#review-book,.order-total,.hold-clock,.gift-optional,#offer-code-note,.offer-code-field,#launch-form),
+.step[data-step="11"][data-stage="review"] :is(.pay-who,#to-address,.back[data-back],#back-who,#to-review,#recipient-name-label,#recipient-name,.address-finder,.address-card,.address-manual,#address-mode){display:none!important}
+.step[data-step="11"] .review-book{display:flex;gap:16px;align-items:center;margin:2px 0 16px;padding:0}
+.rb-cover{flex:none;position:relative;width:104px;aspect-ratio:104/138;border-radius:3px 7px 7px 3px;overflow:hidden;background:#f3ead8;box-shadow:inset 7px 0 0 rgba(0,0,0,.14),0 12px 20px -12px rgba(20,30,25,.65)}
+.rb-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%}
+.rb-cover b{position:absolute;left:0;right:0;bottom:0;padding:18px 7px 8px;background:linear-gradient(transparent,rgba(23,51,44,.92) 42%);color:#fff;font:600 .7rem/1.15 Story,Georgia,serif;text-align:center;text-wrap:balance}
+.rb-cover b:empty{display:none}
+.rb-text{display:flex;flex-direction:column;gap:5px;min-width:0}
+.rb-title{font:500 1.18rem/1.2 Story,Georgia,serif;color:var(--ink);text-wrap:balance}
+.rb-size{color:#5b6b65;font-size:.92rem}
+.rb-to{font-size:.92rem;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+.rb-change{display:inline;border:0;background:none;padding:0;margin:0;font:inherit;font-weight:700;color:var(--ink);text-decoration:underline;cursor:pointer}
+.review-ticks{list-style:none;padding:0;margin:14px 0;display:grid;gap:9px}
+.review-ticks li{display:flex;gap:10px;align-items:flex-start;font-size:.95rem;line-height:1.35;color:var(--ink)}
+.review-ticks li::before{content:"";flex:none;width:18px;height:18px;margin-top:1px;border-radius:50%;background:#3f7a4f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/14px no-repeat}
+.step[data-step="11"][data-stage="review"] #step-11-title{font-size:1.7rem;margin-bottom:12px}
+.step[data-step="11"][data-stage="review"] .order-offer{font-size:.95rem;padding:10px 12px}
+.step[data-step="11"][data-stage="review"] #order-art{display:none}
 .step[data-step="11"] #preview-email-note{margin-top:14px}
 .step[data-step="11"] #recipient-name-label{display:block;font-weight:700;font-size:.95rem;color:var(--ink);margin:0 0 8px}
 /* Proof line: gold stars, the rating, a hairline, the sales figure. One quiet line. */
@@ -1141,7 +1160,7 @@ body.hold-on .top-back{visibility:visible}
 .gift-optional summary span{color:var(--muted);font-weight:500;font-size:.85rem;margin-left:auto}
 .gift-optional-note{margin:0 0 8px;font-size:.85rem;color:var(--muted)}
 .gift-optional textarea{margin-bottom:14px}
-.step[data-step="11"]:not([data-stage="where"]) .gift-optional{display:none}
+.step[data-step="11"]:not([data-stage="review"]) .gift-optional{display:none}
 .gift-optional label span{color:var(--muted);font-weight:500;font-size:.85rem;margin-left:4px}
 /* Pay button: padlock instead of the price; first-order 10% line (27 Nov) */
 #join-launch .cta-lock{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

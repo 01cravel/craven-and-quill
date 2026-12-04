@@ -284,9 +284,30 @@ function payStage(stage){
  if(stage==='where')followupStage('pay');
  const page=$('.step[data-step="11"]');if(page.dataset.stage===stage)return;page.dataset.stage=stage;
  const to=$('input[name="send-to"]:checked')?.value;
- $('#step-11-title').textContent=stage==='where'?(to==='them'?'Their address':'Your address'):'Where should it go?';
- if(state.step===11){scrollToStepTop(11);if(stage==='where')track('story_step_view',{step:7});}
+ $('#step-11-title').textContent=stage==='review'?'Ready to order':stage==='where'?(to==='them'?'Their address':'Your address'):'Where should it go?';
+ if(stage==='review')fillReadyToOrder();
+ if(state.step===11){scrollToStepTop(11);if(stage==='where')track('story_step_view',{step:7});if(stage==='review')track('story_step_view',{step:12});}
 }
+// 4 Dec 2026 (Luke): the address is its own screen; "Ready to order" then shows their own cover, title and where it goes.
+function fillReadyToOrder(){
+ const art=state.characterImages?.[0],title=String(state.storyDraft?.title||'').trim(),first=(state.names||'').trim().split(/\s+/)[0];
+ $('#rb-art').hidden=!art;if(art&&$('#rb-art').getAttribute('src')!==art)$('#rb-art').src=art;
+ $('#rb-cover-title').textContent=title;$('#rb-title').textContent=title||(first?`${first}\u2019s book`:'Their book');
+ $('#rb-size').textContent=$('#order-label').textContent||'';
+ const v=id=>$('#'+id).value.trim();
+ $('#rb-to').textContent=[v('recipient-name'),[v('address-line1'),v('address-line2'),v('town')].filter(Boolean).join(', ')+' '+tidyPostcode(v('postcode'))].filter(x=>x.trim()).join(', ');
+}
+function goToReview(){
+ const invalid=['recipient-name','address-line1','town','postcode'].find(id=>!$('#'+id).value.trim());
+ if(invalid){$('#step-11-error').textContent='Complete the UK delivery address.';$('#'+invalid).focus();return;}
+ if(!validUkPostcode($('#postcode').value)){$('#step-11-error').textContent='Check the postcode. It should look like YO1 7AA.';if(addressFinder.mode!=='manual')setAddressMode('manual');$('#postcode').focus();return;}
+ $('#postcode').value=tidyPostcode($('#postcode').value);$('#step-11-error').textContent='';
+ document.activeElement?.blur?.();updateProduct();payStage('review');
+}
+$('#to-review').addEventListener('click',goToReview);
+$('#postcode').addEventListener('keydown',event=>{if(event.key==='Enter'&&$('.step[data-step="11"]').dataset.stage==='where'){event.preventDefault();goToReview();}});
+$('#back-where').addEventListener('click',()=>payStage('where'));
+$('#rb-change').addEventListener('click',()=>payStage('where'));
 async function goToAddress(){
  if(!validPreviewEmail()){$('#step-10-error').textContent='Enter your email so we can send your receipt and proof.';$('#email').focus();return;}
  if(!await saveEmailOnce())return;
