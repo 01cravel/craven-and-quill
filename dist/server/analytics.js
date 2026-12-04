@@ -39,13 +39,13 @@ const DETAIL_DAYS=90;
 // Builder pages in the order a visitor meets them.
 export const FUNNEL=[
   ['visit','Arrived on the site'],['maker_start','Opened the book maker'],['step_1','First screen (name)'],
-  ['step_2','Photo page'],['photo_picked','Added a photo'],['photo_passed','Photo passed the check'],['step_8','Age page'],['step_9','What they love page'],['step_3','Story tone page'],['preview_start','Asked for a free preview'],['preview_success','Got their character'],['step_5','Saw their character'],['step_10','Email page'],
+  ['step_2','Photo page'],['photo_picked','Added a photo'],['photo_passed','Photo passed the check'],['step_9','Story choice page'],['step_8','Reading age page'],['step_3','Story tone page'],['preview_start','Asked for a free preview'],['preview_success','Got their character'],['step_5','Saw their character'],['step_10','Email page'],
   ['step_4','Read their story'],['step_6','Book size page'],['price_visible','Saw the prices'],['step_13','Message page'],['step_11','Delivery page'],['step_7','Reached the address page'],['step_12','Ready to order screen'],['book_saved','Saved a book'],['checkout_start','Pressed pay'],['paid','Paid']
 ];
 // Page-open totals per step, kept with no visitor reference at all.
 export const COUNT_STEPS=[
   ['arrive','Arrived'],['maker_start','Opened the book maker'],['step_1','First screen (name)'],
-  ['step_2','Photo page'],['photo_open','Tapped add photo'],['photo_picked','Picked a photo'],['photo_passed','Photo passed check'],['photo_failed','Photo failed check'],['step_8','Age page'],['step_9','What they love page'],['step_3','Story tone page'],
+  ['step_2','Photo page'],['photo_open','Tapped add photo'],['photo_picked','Picked a photo'],['photo_passed','Photo passed check'],['photo_failed','Photo failed check'],['step_9','Story choice page'],['step_8','Reading age page'],['step_3','Story tone page'],
   ['preview_start','Asked for a preview'],['preview_success','Got their character'],['step_5','Character page'],['step_10','Email page'],
   ['step_4','Story page'],['step_6','Book size page'],['price_visible','Saw the prices'],['step_13','Message page'],['step_11','Delivery page'],['step_7','Address page'],['step_12','Ready to order'],['book_saved','Saved a book'],['checkout_start','Pressed pay']
 ];

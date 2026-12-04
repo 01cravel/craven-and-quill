@@ -114,8 +114,8 @@ function scrollToStepTop(number){
 // Names typed in lower case ("luke craven") show and print as "Luke Craven". Capitals already typed are kept.
 function niceName(v){return v.replace(/(^|[\s\-'’])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());}
 function showStep(number){
-  const order=[1,2,9,5,6,11];
-  number={3:9,13:11,12:9,7:11,10:5,8:9}[number]||number;
+  const order=[1,2,9,8,5,6,11];
+  number={3:9,13:11,12:9,7:11,10:5}[number]||number;
   if(!order.includes(number)&&number!==4)number=1;
   const previous=state.step;
   if(number===2)syncEarlyEmail();
@@ -126,7 +126,7 @@ function showStep(number){
   if(number===9)configureBrief();
   $$('.step').forEach(step=>{const active=Number(step.dataset.step)===number;step.hidden=!active;step.classList.toggle('active',active);});
   $$('.journey-step').forEach(item=>{const n=Number(item.dataset.progress);const at=order.indexOf(number===4?5:number);item.classList.toggle('active',order.indexOf(n)===at);item.classList.toggle('done',order.indexOf(n)<at);});
-  const names={1:'Their name',9:'About them',2:'Their photo',4:'Their story',5:'Their book',6:'Book size',11:'Delivery and pay'};
+  const names={1:'Their name',9:'Their story',8:'Reading age',2:'Their photo',4:'Their story',5:'Their book',6:'Book size',11:'Delivery and pay'};
   const visibleStep=order.indexOf(number===4?5:number)+1;$('#progress-num').textContent=visibleStep;$('#progress-name').textContent=`Step ${visibleStep} of ${order.length}: ${names[number]}`;$('#progress-fill').style.width=`${visibleStep/order.length*100}%`;
   $('.journey').setAttribute('aria-label',`Step ${visibleStep} of ${order.length}: ${names[number]}`);
   if(number===11)queueMicrotask(()=>void prepareAddressStep());
@@ -146,8 +146,10 @@ function showStep(number){
 }
 
 function configureBrief(){
+ const picked=$('input[name="story-mode"]:checked');if(picked)state.storyMode=picked.value;
  const own=state.storyMode==='plot';
- $('#interests-options').hidden=own;$('#own-options').hidden=!own;
+ // Nothing shows until they choose: write it for me (tap what they love) or I have an idea (say what happens).
+ $('#interests-options').hidden=!picked||own;$('#own-options').hidden=!picked||!own;
  $('#brief-intro').textContent=own?'What should happen? Even one sentence is enough.':'What do they love? Tap a few.';
  $('#brief-help-copy').textContent=own?'Who is the hero? What do they want? What goes wrong? For example: they score the winning goal at Wembley, but their lucky boots have gone missing.':'Say who they are (a child, a grown-up or a pet), one or two things they love, and anything you’d like to happen.';
 }
@@ -221,7 +223,7 @@ async function writeStory(revision=false){
   updateLive();if(!validBrief())return;
   const error=$('#step-4-error');error.textContent='';
   const basis=JSON.parse(storyBasis());
-  if(!basis.age){showStep(9);$('#step-9-error').textContent='Tap their age first.';return;}
+  if(!basis.age){showStep(8);$('#step-8-error').textContent='Tap their age first.';return;}
   if(!basis.names){showStep(1);$('#step-1-error').textContent='Type their first name to start.';$('#names').focus();return;}
   if(!basis.idea){error.textContent='Add a starting idea before generating the story.';$('#own-idea').focus();return;}
   if(revision&&!draftValid(state.storyDraft)){error.textContent='Keep a title, storyline and words on all ten pages before updating the story.';return;}
@@ -627,10 +629,12 @@ $$('[data-next]').forEach(button=>button.addEventListener('click',()=>{
     if(!state.names){$('#step-1-error').textContent='Type their first name to start.';$('#names').focus();return;}
     $('#step-1-error').textContent='';$('#names').blur();
   }
-  if(state.step===9&&!$('input[name="age"]:checked')){$('#step-9-error').textContent='Tap their age to continue.';$('.age-list input')?.focus();$('.about-age')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
+  if(state.step===9&&!$('input[name="story-mode"]:checked')){$('#step-9-error').textContent='Choose how you’d like the story written.';$('.mode-list input')?.focus();return;}
+  if(state.step===8&&!$('input[name="age"]:checked')){$('#step-8-error').textContent='Tap their age to continue.';$('.age-list input')?.focus();return;}
   if(state.step===9){updateLive();if(!state.names){showStep(1);$('#step-1-error').textContent='Type their first name to start.';$('#names').focus();return;}}
   if(state.step===9){state.mood=($('input[name="mood"]:checked')||{}).value||'adventure';}
-  if(state.step===9){updateLive();const own=state.storyMode==='plot';const field=own?$('#own-idea'):$('#personal-details');if(!field.value.trim()){$('#step-9-error').textContent=own?'Give us a sentence about what should happen.':'Tap one thing they love, or write a line about them.';field.focus();return;}$('#step-9-error').textContent='';buildIdeas();state.storyError='';if(!storyWriting&&(!draftValid(state.storyDraft)||state.storyBasis!==storyBasis()))void writeStory(false);}
+  if(state.step===9){updateLive();const own=state.storyMode==='plot';const field=own?$('#own-idea'):$('#personal-details');if(!field.value.trim()){$('#step-9-error').textContent=own?'Give us a sentence about what should happen.':'Tap one thing they love, or write a line about them.';field.focus();return;}$('#step-9-error').textContent='';}
+  if(state.step===8){$('#step-8-error').textContent='';updateLive();buildIdeas();state.storyError='';if(!storyWriting&&(!draftValid(state.storyDraft)||state.storyBasis!==storyBasis()))void writeStory(false);}
   if(state.step===11){
     const invalid=['recipient-name','address-line1','town','postcode'].find(id=>!$('#'+id).value.trim());
     if(invalid){if(false){$('#step-11-error').textContent='Start typing their address and pick it from the list, or enter it yourself.';$('#address-search').focus();return;}$('#step-11-error').textContent='Complete the delivery address to continue.';$('#'+invalid).focus();return;}
@@ -835,8 +839,10 @@ function fitCoverName(){const el=$('#live-name');if(!el)return;el.style.fontSize
 new ResizeObserver(fitCoverName).observe($('#mini-cover'));
 document.fonts.ready.then(fitCoverName);
 
+for(const input of $$('input[name="story-mode"]'))input.addEventListener('change',()=>{state.storyMode=input.value;$('#step-9-error').textContent='';configureBrief();updateLive();const box=input.value==='plot'?$('#own-options'):$('#interests-options');requestAnimationFrame(()=>box.scrollIntoView({block:'nearest',behavior:'smooth'}));if(input.value==='plot')setTimeout(()=>$('#own-idea').focus({preventScroll:true}),250);});
+for(const input of $$('input[name="age"]'))input.addEventListener('change',()=>{$('#step-8-error').textContent='';});
 let quickAdvanceTimer;
-for(const [name,step,next] of [['age',8,9],['mood',3,5],['story-mode',12,9]]){
+for(const [name,step,next] of [['mood',3,5]]){
   for(const input of $$(`input[name="${name}"]`))input.addEventListener('click',()=>{
     if(state.step!==step)return;
     clearTimeout(quickAdvanceTimer);
@@ -852,7 +858,7 @@ function paintHardback(){
  const first=name.split(/\s+/)[0]||'';
  $('#step-8-title').textContent=first?`How old is ${first}?`:'How old are they?';
  document.querySelectorAll('.age-sample').forEach(el=>{el.textContent='“'+el.dataset.s.split('{n}').join(first||'Your hero')+'”';}); fitAgeSamples();
- $('#step-9-title').textContent=first?`Tell us about ${first}`:'Tell us about them';$('#age-label').textContent=first?`How old is ${first}?`:'How old are they?';$('#love-label').textContent=first?`What does ${first} love?`:'What do they love?';
+ $('#step-9-title').textContent=first?`How should we write ${first}’s story?`:'How should we write their story?';$('#age-label').textContent=first?`How old is ${first}?`:'How old are they?';$('#love-label').textContent=first?`What does ${first} love?`:'What do they love?';
  el.style.fontSize='';const box=el.parentElement;let size=parseFloat(getComputedStyle(el).fontSize);
  while(size>12&&(el.scrollWidth>el.clientWidth+1||el.offsetHeight>box.clientHeight*.44)){size-=1;el.style.fontSize=size+'px';}
 }

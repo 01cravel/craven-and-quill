@@ -8,10 +8,14 @@ test('photo comes straight after the name (4 Dec 2026)',()=>{
  assert.equal(buttons(1),'next2','name button goes to the photo');
  assert.ok(html.includes('data-next="2">Add their photo <span>'),'name button says what happens next');
  assert.equal(buttons(2),'back1 next9','photo screen: back to name, on to the about-them taps');
- assert.equal(buttons(9),'back2 next5','about-them taps: back to photo, on to their book');
+ assert.equal(buttons(9),'back2 next8','story choice: back to photo, on to reading age');
+ assert.equal(buttons(8),'back9 next5','reading age: back to story choice, on to their book');
  assert.ok(html.includes('Next, a few quick taps about <span data-first-name>them</span>, then we draw them'),'photo screen says the taps come next');
- assert.ok(html.includes('data-next="5">Draw <span data-first-name>them</span>'),'the taps screen is where drawing starts');
- assert.match(js,/const order=\[1,2,9,5,6,11\]/);
+ assert.ok(html.includes('id="age-continue" type="button" data-next="5">Draw <span data-first-name>them</span>'),'the reading age screen is where drawing starts');
+ assert.ok(html.includes('value="invent"><span><b>Write it for me</b>')&&html.includes('value="plot"><span><b>I have an idea</b>'),'two clear story choices');
+ assert.ok(js.includes("$('#interests-options').hidden=!picked||own;$('#own-options').hidden=!picked||!own;"),'inputs only show once they choose');
+ assert.ok(js.includes("if(state.step===8){$('#step-8-error').textContent='';updateLive();buildIdeas();"),'the story is written once the age is known');
+ assert.match(js,/const order=\[1,2,9,8,5,6,11\]/);
  assert.ok(js.includes("if(next===5||state.step===4)void preparePreview();"),'drawing starts when they reach their book, once everything is in');
  assert.ok(js.includes("if(state.step===2&&next===9&&$('input[name=\"age\"]:checked')"),'changing a photo later skips the taps they already answered');
 });

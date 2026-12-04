@@ -1627,3 +1627,14 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 .hb-example .hb-for{margin:0 0 2%;font-size:clamp(.6rem,2.7vw,.8rem)}
 .hb-example .hb-name{font-size:clamp(1.15rem,6.2vw,1.9rem)}
 @media(min-width:781px){.step[data-step="1"] .start-title{font-size:2.6rem;margin-bottom:16px}}
+
+/* 4 Dec 2026: story choice and reading age are now two screens. */
+.mode-list{grid-template-columns:1fr;gap:10px;margin:14px 0 6px}
+.mode-card>span{display:block;padding:16px 18px!important;border-radius:16px!important;text-align:left}
+.mode-card b{display:block;font-size:1.08rem}
+.mode-card small{display:block;margin-top:4px;font-size:.9rem;color:var(--muted)}
+.mode-card input:checked+span{background:#fbf6ea!important;border:2px solid var(--ink)!important;padding:15px 17px!important}
+.mode-card input:focus-visible+span{outline:3px solid #c7bed5;outline-offset:2px}
+.step[data-step="8"] .age-pick{margin:6px 0 0;border:0;padding:0}
+.step[data-step="8"] .age-list{grid-template-columns:1fr;gap:10px}
+#own-options label{display:block;font-size:.95rem;font-weight:700;color:var(--ink);margin:8px 0 8px}#own-options label span{margin-left:6px;font-size:.8em;font-weight:400;color:var(--muted)}
