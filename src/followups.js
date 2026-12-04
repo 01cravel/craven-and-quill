@@ -751,8 +751,10 @@ export async function sendCharacterEmails(env,{to,owner,only=null,days=14,orderL
   if(!env.RESEND_API_KEY||!env.ORDER_EMAIL_FROM)return {error:'Email is not configured.'};
   const list=(await characterCandidates(env,days)).filter(c=>!only||only.includes(c.email));
   const out={candidates:list.length,accepted:0,unknown:0,skipped:0,sent:[]};
+  // 4 Dec 2026 (Luke): when the shopper has a book page (book, A4 or A5, pay), the email opens that, even if they also saved
+  // the book in the maker. Otherwise it opens the saved book in the maker.
   // Saved books open the maker, which adds the 10% itself. A book page from an order does not, so the 10% line is left out there.
-  const build=async c=>{const found=!c.savedBook&&orderLink?await orderLink(c.email):null,order=found?.link||null;return characterMessage({names:c.names,title:found?.title||c.title,image:`https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`,link:order||await savedBookLink(env,c.email,'character'),unsub:unsubFor(c.episode),discount:!order});};
+  const build=async c=>{const found=orderLink?await orderLink(c.email):null,order=found?.link||null;return characterMessage({names:c.names,title:found?.title||c.title,image:`https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`,link:order||await savedBookLink(env,c.email,'character'),unsub:unsubFor(c.episode),discount:!order});};
   if(to==='owner'){
     if(!list.length)return out;const c=list[0],mail=await build(c);
     const r=await v2Send(env,{email:owner,token:c.episode,mail:{...mail,subject:'[Test] '+mail.subject},key:`char-test-${c.episode}-${Date.now()}`});
