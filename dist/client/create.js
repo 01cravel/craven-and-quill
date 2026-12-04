@@ -12,7 +12,7 @@ let onFirstScreen=true,firstScreenSeconds=0;
 window.cqMeasurement?.record('timer_on');
 setInterval(()=>{if(!onFirstScreen||document.visibilityState!=='visible')return;firstScreenSeconds++;if([5,15,30,60].includes(firstScreenSeconds))window.cqMeasurement?.record('stay_'+firstScreenSeconds+'s');},1000);
 $('#names').addEventListener('input',()=>window.cqMeasurement?.record('name_typed'),{once:true});
-$('.step[data-step="1"] [data-next="9"]').addEventListener('click',()=>window.cqMeasurement?.record('start_tapped'));
+$('.step[data-step="1"] [data-next="2"]').addEventListener('click',()=>window.cqMeasurement?.record('start_tapped'));
 // Record what went wrong, not just that something did, so the owner can tell a broken page from in-app browser noise.
 addEventListener('error',e=>window.cqMeasurement?.record('page_error',`${e.message||'Error'} at ${String(e.filename||'unknown').split('/').pop().split('?')[0]||'unknown'}:${e.lineno||0}`));
 addEventListener('unhandledrejection',e=>window.cqMeasurement?.record('page_error',`Promise: ${String(e.reason?.message||e.reason||'unknown')}`));
@@ -114,7 +114,7 @@ function scrollToStepTop(number){
 // Names typed in lower case ("luke craven") show and print as "Luke Craven". Capitals already typed are kept.
 function niceName(v){return v.replace(/(^|[\s\-'’])(\p{Ll})/gu,(m,a,b)=>a+b.toUpperCase());}
 function showStep(number){
-  const order=[1,9,2,5,6,11];
+  const order=[1,2,9,5,6,11];
   number={3:9,13:11,12:9,7:11,10:5,8:9}[number]||number;
   if(!order.includes(number)&&number!==4)number=1;
   const previous=state.step;
@@ -618,7 +618,9 @@ $('#change-photo').addEventListener('click',()=>showStep(2));
 $('#change-story').addEventListener('click',()=>{state.characterImages=[];showStep(4);});
 
 $$('[data-next]').forEach(button=>button.addEventListener('click',()=>{
-  const next=Number(button.dataset.next);
+  let next=Number(button.dataset.next);
+  // Photo now comes before the 'about them' taps (4 Dec 2026). Someone changing their photo later has already answered those, so skip straight back to their book.
+  if(state.step===2&&next===9&&$('input[name="age"]:checked')&&(state.storyMode==='plot'?$('#own-idea'):$('#personal-details')).value.trim())next=5;
   // First screen: their name, printed live on the opening page of the hardback.
   if(state.step===1){
     updateLive();
@@ -662,7 +664,7 @@ $$('[data-next]').forEach(button=>button.addEventListener('click',()=>{
       if(!validPreviewEmail()){$('#step-2-error').textContent='Add your email so we can send you their character.';earlyEmail.focus();earlyEmail.scrollIntoView({block:'center'});return;}
       void saveEmailOnce();
     }
-    $('#step-2-error').textContent='';void preparePreview();
+    $('#step-2-error').textContent='';if(next===5||state.step===4)void preparePreview();
   }
   if(state.step===4&&state.characterImages.length){$('#story-copy').textContent=previewText(selectedStory());}
   if(state.step===5&&!previewReady()){$('#step-5-error').textContent='Their book is nearly ready.';return;}
@@ -834,14 +836,14 @@ new ResizeObserver(fitCoverName).observe($('#mini-cover'));
 document.fonts.ready.then(fitCoverName);
 
 let quickAdvanceTimer;
-for(const [name,step,next] of [['age',8,9],['mood',3,2],['story-mode',12,9]]){
+for(const [name,step,next] of [['age',8,9],['mood',3,5],['story-mode',12,9]]){
   for(const input of $$(`input[name="${name}"]`))input.addEventListener('click',()=>{
     if(state.step!==step)return;
     clearTimeout(quickAdvanceTimer);
     quickAdvanceTimer=setTimeout(()=>{if(state.step===step&&input.checked)document.querySelector(`.step[data-step="${step}"] [data-next="${next}"]`).click();},160);
   });
 }
-$('#names').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(state.step===1)$('.step[data-step="1"] [data-next="9"]').click();else event.target.blur();}});
+$('#names').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();if(state.step===1)$('.step[data-step="1"] [data-next="2"]').click();else event.target.blur();}});
 // The hardback on the first screen: their name sets on the opening page as they type.
 function paintHardback(){
  const el=$('#hb-name');if(!el)return;

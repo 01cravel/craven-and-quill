@@ -15,7 +15,7 @@ test('first screen shows a real photo-to-character example inside the book, the 
  assert.ok(!first.includes('logo-mark-on-white'),'the book is never blank');
  // The Christmas date starts hidden, so it can never show after the date if the script fails to load.
  assert.match(first,/<p class="start-offer"><b>Hardback from <span data-from-price>£24\.99<\/span>\.<\/b> <span id="start-xmas" hidden>Order by 14 Dec for Christmas\.<\/span><\/p>/);
- for(const kept of ['assets/open-hardback.webp','id="hb-name"','id="names"','3,000+ of our books sold','<b>Free preview.</b> About 2 minutes. No card needed.','data-next="9"'])assert.ok(first.includes(kept),kept+' is still on the first screen');
+ for(const kept of ['assets/open-hardback.webp','id="hb-name"','id="names"','3,000+ of our books sold','<b>Free preview.</b> About 2 minutes. No card needed.','data-next="2"','Add their photo <span>'])assert.ok(first.includes(kept),kept+' is still on the first screen');
  assert.ok(first.indexOf('class="proof"')<first.indexOf('class="start-offer"')&&first.indexOf('class="start-offer"')<first.indexOf('class="start-promise"'),'price sits between the rating and the free-preview line');
  const rules=css.slice(css.indexOf('.start-title{max-width'));
  assert.doesNotMatch(rules,/\.start-[a-z-]+[^{}]*\{[^}]*(rotate|skew|perspective)/,'the example pictures are never tilted');
