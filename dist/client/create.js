@@ -481,7 +481,7 @@ async function selectPhotos(files){
   const failed=state.photoChecks.find(item=>!item.pass);
   const countProblem=!validPhotoCount();
   check.classList.add(failed||countProblem?'fail':'pass');
-  check.innerHTML=countProblem?`<strong>Add ${requiredCount===2?'two photos':'one photo'}</strong><span>Use one separate photo for each person.</span>`:failed?`<strong>Use another photo</strong><span>${failed.message}</span>`:`<strong>${files.length>1?'Photos look good':'Photo looks good'}</strong><span>Tick below to continue.</span>`;
+  check.innerHTML=countProblem?`<strong>Add ${requiredCount===2?'two photos':'one photo'}</strong><span>Use one separate photo for each person.</span>`:failed?`<strong>Use another photo</strong><span>${failed.message||'We need one clear, close-up photo of their face, looking forward.'}</span>`:`<strong>${files.length>1?'Photos look good':'Photo looks good'}</strong><span>Add your email below to continue.</span>`;
   $('#step-2-error').textContent='';
   updatePhotoGate();
   track('photos_checked',{count:files.length,passed:!failed&&!countProblem});window.dispatchEvent(new Event('cq-draft-change'));
