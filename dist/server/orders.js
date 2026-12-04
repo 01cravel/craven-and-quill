@@ -53883,6 +53883,29 @@ async function bookFromCharacter(env2, { id, email, names, preview, previewId, a
   requireThat(/^image\/(?:jpeg|png|webp)$/.test(type), "This character picture cannot be used.", 409);
   return storeOrder(env2, { id, token: crypto.randomUUID() + crypto.randomUUID(), email, size: "a4", preview, images: [new Uint8Array(await pic.arrayBuffer())], imageType: type, actor, kind, details: { measurement: null, names, age, story, recipient: emptyRecipient(), dedication: "", senderName: "", wishes: wishes({ mood: "classic", storyMode: "from-character", idea: "Everyday adventure (written from their character)" }), fromCharacter: { at: now2(), previewId } } });
 }
+async function addMakerPictures(env2, o) {
+  const d = o.data;
+  if (o.payment_status !== "unpaid" || d.peekWeb?.cover || !/^[a-f0-9-]{36}$/.test(d.previewId || "")) return o;
+  const read3 = async (part) => {
+    const r = await env2.BOOK_ASSETS.get(`drawn/${d.previewId}/${part}`).catch(() => null);
+    return r ? new Uint8Array(await r.arrayBuffer()) : null;
+  };
+  const cover = await read3("character");
+  if (!cover) return o;
+  const n = d.story?.spreads?.length || 10, scenes = Array(n).fill(null);
+  for (let i4 = 0; i4 < 3 && i4 < n; i4++) {
+    const b = await read3("page" + (i4 + 2));
+    if (b) scenes[i4] = await assetPut(env2, o, b, "image/jpeg", "peek");
+  }
+  const coverKey = await assetPut(env2, o, cover, "image/jpeg", "peek");
+  const fresh = await get(env2, o.id);
+  if (fresh.revision !== o.revision || fresh.data.peekWeb?.cover) return fresh;
+  fresh.data.peekWeb = { cover: coverKey, scenes };
+  fresh.data.prebuilt = true;
+  const saved = await save(env2, fresh, fresh.data);
+  await audit(env2, o.id, "maker_pictures_added", "system", { pages: scenes.filter(Boolean).length });
+  return saved;
+}
 async function rescueUnsavedBooks(env2) {
   if (!env2.DB || !env2.BOOK_ASSETS || !env2.OPENAI_API_KEY) return { skipped: true };
   await ensureFollowupTable(env2);
@@ -54627,7 +54650,7 @@ You can stop offer emails here: ${unsubscribe}`;
       requireThat(saved, "This saved book is unavailable.", 404);
       const st = saved.draft?.state || {}, v2 = saved.draft?.values || {};
       const made = await madeFromDraft(env2, link.draftId, st);
-      if (made) return reply({ order: publicOrder(await get(env2, made.id), true), existing: true });
+      if (made) return reply({ order: publicOrder(await addMakerPictures(env2, await get(env2, made.id)), true), existing: true });
       const story = validStory(st.storyDraft);
       requireThat(story, "This draft has no complete ten-page story.", 409);
       requireThat(/^[a-f0-9-]{36}$/.test(st.previewId || ""), "This draft has no successful character preview.", 409);
@@ -54635,7 +54658,7 @@ You can stop offer emails here: ${unsubscribe}`;
       requireThat(preview, "This draft has no successful character preview.", 409);
       const images = characterBytes(st.characterImages);
       const o2 = await storeOrder(env2, { id: await draftOrderId(link.draftId), token: crypto.randomUUID() + crypto.randomUUID(), email, size: "a4", preview, images, actor: "cravenluke@gmail.com", kind: "created_from_draft", details: { measurement: null, names: draftNames(st), age: safeText(st.age, 20), story, recipient: emptyRecipient(), dedication: safeText(v2.dedication, 300), senderName: safeText(v2["sender-name"], 80), wishes: wishes({ details: st.details, ownIdea: st.ownIdea, mood: st.mood, storyMode: st.storyMode, idea: Array.isArray(st.ideas?.[st.selected]) ? st.ideas[st.selected][0] : "" }), fromDraft: { draftId: link.draftId, at: now2() } } });
-      return reply({ order: publicOrder(o2, true), existing: false }, 201);
+      return reply({ order: publicOrder(await addMakerPictures(env2, o2), true), existing: false }, 201);
     }
     if (path === "/api/orders/older-characters" && req.method === "GET") {
       requireThat(await admin(req, env2), "Owner access required.", 401);

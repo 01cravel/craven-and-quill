@@ -86,6 +86,20 @@ async function bookFromCharacter(env,{id,email,names,preview,previewId,age,actor
 // 30 Nov 2026 (Luke): a shopper's book is only saved when their own browser sends it back after the character appears.
 // If that never happened (closed page, lost signal, failed save), build their book here from the kept character, so
 // no shopper who agreed to emails is left without a book to come back to. Up to 3 per run, 45 minutes to 3 days after.
+// 4 Dec 2026 (Luke): a book made from a saved draft shows what the maker already drew, with no new drawing: the character
+// on the cover and the first three story pages (kept for 90 days as drawn/<previewId>/page2..4). Display copies only
+// (peekWeb); the print artwork is still drawn after payment. Does nothing if the book already shows pictures.
+async function addMakerPictures(env,o){
+  const d=o.data;if(o.payment_status!=='unpaid'||d.peekWeb?.cover||!/^[a-f0-9-]{36}$/.test(d.previewId||''))return o;
+  const read=async part=>{const r=await env.BOOK_ASSETS.get(`drawn/${d.previewId}/${part}`).catch(()=>null);return r?new Uint8Array(await r.arrayBuffer()):null;};
+  const cover=await read('character');if(!cover)return o;
+  const n=d.story?.spreads?.length||10,scenes=Array(n).fill(null);
+  for(let i=0;i<3&&i<n;i++){const b=await read('page'+(i+2));if(b)scenes[i]=await assetPut(env,o,b,'image/jpeg','peek');}
+  const coverKey=await assetPut(env,o,cover,'image/jpeg','peek');
+  const fresh=await get(env,o.id);if(fresh.revision!==o.revision||fresh.data.peekWeb?.cover)return fresh;
+  fresh.data.peekWeb={cover:coverKey,scenes};fresh.data.prebuilt=true;
+  const saved=await save(env,fresh,fresh.data);await audit(env,o.id,'maker_pictures_added','system',{pages:scenes.filter(Boolean).length});return saved;
+}
 export async function rescueUnsavedBooks(env){
   if(!env.DB||!env.BOOK_ASSETS||!env.OPENAI_API_KEY)return {skipped:true};
   await ensureFollowupTable(env);await ensureDetailsTable(env);await env.DB.prepare('CREATE TABLE IF NOT EXISTS chase_links (email TEXT PRIMARY KEY, sealed TEXT NOT NULL, expires_at TEXT NOT NULL, updated_at TEXT NOT NULL)').run();const t=Date.now();
@@ -323,9 +337,9 @@ export async function ordersApi(req,env){const url=new URL(req.url),path=url.pat
  if(path==='/api/orders/recent-drafts'&&req.method==='GET'){requireThat(await admin(req,env),'Owner access required.',401);return reply({drafts:await recentDrafts(env)});}
  // Owner: turn a shopper's emailed draft into a saved, unpaid A4 book so the whole book can be drawn and emailed. A second call returns the same book.
  if(path==='/api/orders/from-draft'&&req.method==='POST'){requireThat(await admin(req,env),'Owner access required.',401);requireThat(req.headers.get('origin')===url.origin,'Reload this page before saving.',403);const b=await input(req),email=String(b.email||'').trim().toLowerCase();const link=await openChaseLink(env,email);requireThat(link,'This saved book has expired or is unavailable.',404);const {saved}=await readDraft(env,link.draftId,link.token);requireThat(saved,'This saved book is unavailable.',404);const st=saved.draft?.state||{},v=saved.draft?.values||{};
-  const made=await madeFromDraft(env,link.draftId,st);if(made)return reply({order:publicOrder(await get(env,made.id),true),existing:true});
+  const made=await madeFromDraft(env,link.draftId,st);if(made)return reply({order:publicOrder(await addMakerPictures(env,await get(env,made.id)),true),existing:true});
   const story=validStory(st.storyDraft);requireThat(story,'This draft has no complete ten-page story.',409);requireThat(/^[a-f0-9-]{36}$/.test(st.previewId||''),'This draft has no successful character preview.',409);const preview=await q(env,"SELECT id,created_at FROM preview_receipts WHERE id=?1 AND status='succeeded'",st.previewId).first();requireThat(preview,'This draft has no successful character preview.',409);const images=characterBytes(st.characterImages);
-  const o=await storeOrder(env,{id:await draftOrderId(link.draftId),token:crypto.randomUUID()+crypto.randomUUID(),email,size:'a4',preview,images,actor:'cravenluke@gmail.com',kind:'created_from_draft',details:{measurement:null,names:draftNames(st),age:safeText(st.age,20),story,recipient:emptyRecipient(),dedication:safeText(v.dedication,300),senderName:safeText(v['sender-name'],80),wishes:wishes({details:st.details,ownIdea:st.ownIdea,mood:st.mood,storyMode:st.storyMode,idea:Array.isArray(st.ideas?.[st.selected])?st.ideas[st.selected][0]:''}),fromDraft:{draftId:link.draftId,at:now()}}});return reply({order:publicOrder(o,true),existing:false},201);}
+  const o=await storeOrder(env,{id:await draftOrderId(link.draftId),token:crypto.randomUUID()+crypto.randomUUID(),email,size:'a4',preview,images,actor:'cravenluke@gmail.com',kind:'created_from_draft',details:{measurement:null,names:draftNames(st),age:safeText(st.age,20),story,recipient:emptyRecipient(),dedication:safeText(v.dedication,300),senderName:safeText(v['sender-name'],80),wishes:wishes({details:st.details,ownIdea:st.ownIdea,mood:st.mood,storyMode:st.storyMode,idea:Array.isArray(st.ideas?.[st.selected])?st.ideas[st.selected][0]:''}),fromDraft:{draftId:link.draftId,at:now()}}});return reply({order:publicOrder(await addMakerPictures(env,o),true),existing:false},201);}
  // Owner desk (26 Nov 2026): older shoppers with a kept character picture and no book. Email, child's name and when the picture was kept only.
  if(path==='/api/orders/older-characters'&&req.method==='GET'){requireThat(await admin(req,env),'Owner access required.',401);return reply({characters:(await olderCharacters(env)).map(x=>({email:x.email,names:x.names,savedAt:x.savedAt}))});}
  // Owner: write a fresh story around an older shopper's kept character picture and save it as an unpaid A4 book, ready to draw. A second call returns the same book.
