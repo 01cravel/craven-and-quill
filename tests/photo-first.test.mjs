@@ -12,7 +12,7 @@ test('photo comes straight after the name (4 Dec 2026)',()=>{
  assert.equal(buttons(8),'back9 next5','reading age: back to story choice, on to their book');
  assert.ok(html.includes('Next, a few quick taps about <span data-first-name>them</span>, then we draw them'),'photo screen says the taps come next');
  assert.ok(html.includes('id="age-continue" type="button" data-next="5">Draw <span data-first-name>them</span>'),'the reading age screen is where drawing starts');
- assert.ok(html.includes('value="invent"><span><b>Write it for me</b>')&&html.includes('value="plot"><span><b>I have an idea</b>'),'two clear story choices');
+ assert.ok(html.includes('value="invent"><span><b>You write it</b>')&&html.includes('value="plot"><span><b>I’ve got an idea</b>'),'two clear story choices');
  assert.ok(js.includes("$('#interests-options').hidden=!picked||own;$('#own-options').hidden=!picked||!own;"),'inputs only show once they choose');
  assert.ok(js.includes("if(state.step===8){$('#step-8-error').textContent='';updateLive();buildIdeas();"),'the story is written once the age is known');
  assert.match(js,/const order=\[1,2,9,8,5,6,11\]/);

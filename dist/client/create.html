@@ -103,17 +103,17 @@
           <div class="step-actions"><button class="back" type="button" data-back="1">Back</button><button class="next" id="photo-continue" type="button" data-next="9" disabled>Continue <span>→</span></button></div>
         </section>
 
-<section class="step" data-step="9" aria-labelledby="step-9-title" hidden><h1 id="step-9-title">How should we write their story?</h1>
-<fieldset class="story-modes"><legend class="visually-hidden">How should we write their story?</legend><div class="choice-grid mode-list">
-  <label class="choice mode-card"><input type="radio" name="story-mode" value="invent"><span><b>Write it for me</b><small>You tap what they love. We write the whole story.</small></span></label>
-  <label class="choice mode-card"><input type="radio" name="story-mode" value="plot"><span><b>I have an idea</b><small>Tell us what happens. We write it up for you.</small></span></label>
+<section class="step" data-step="9" aria-labelledby="step-9-title" hidden><h1 id="step-9-title">Who writes their story?</h1>
+<fieldset class="story-modes"><legend class="visually-hidden">Who writes their story?</legend><div class="choice-grid mode-list">
+  <label class="choice mode-card"><input type="radio" name="story-mode" value="invent"><span><b>You write it</b><small>Just tap a few things they love.</small></span></label>
+  <label class="choice mode-card"><input type="radio" name="story-mode" value="plot"><span><b>I’ve got an idea</b><small>Tell us what happens and we’ll write it.</small></span></label>
 </div></fieldset>
           
 <p class="brief-label" id="brief-intro" hidden>What do they love? Tap a few.</p>
  <div id="interests-options" hidden><div class="field-head"><span class="field-label" id="love-label">What do they love?</span><span class="field-hint" id="love-count" aria-live="polite">Tap two or three</span></div><p class="love-line" id="love-line" aria-live="polite"></p><div class="like-chips" id="like-chips" role="group" aria-labelledby="love-label"></div><label for="love-extra">Anything else about them? <span>Optional</span></label><textarea id="love-extra" rows="1" maxlength="600" placeholder="For example, they want to be a vet." aria-describedby="personal-details-note"></textarea><textarea id="personal-details" name="personal-details" maxlength="800" hidden aria-hidden="true" tabindex="-1"></textarea><p class="privacy-line" id="personal-details-note">No surnames or school names, please.</p></div>
           <div id="own-options" hidden>
-            <label for="own-idea">What should happen? <span>Required</span></label>
-            <textarea id="own-idea" name="own-idea" rows="5" maxlength="500" placeholder="For example, Leo finds three friendly aliens above Dubai and helps them get home."></textarea>
+            <label for="own-idea">What happens in the story?</label>
+            <textarea id="own-idea" name="own-idea" rows="5" maxlength="500" placeholder="For example: Leo meets three friendly aliens and helps them get home."></textarea>
 
           </div>
 
@@ -329,6 +329,6 @@
   <script src="preview-progress.js?v=magic-2" defer></script>
   <script src="keyboard-layout.js?v=54" defer></script>
   <dialog id="choose-saved-book" aria-labelledby="saved-book-heading"><h2 id="saved-book-heading">You have a saved book</h2><p>Continue your saved book, or replace this device’s draft with the new story idea.</p><form method="dialog"><button value="saved" autofocus>Continue saved book</button> <button value="new">Start the new idea</button></form></dialog>
-  <script src="story-starts.js?v=1" defer></script><script src="create.js?v=flow9-1" defer></script><script src="draft-save.js?v=save-preview-2" defer></script>
+  <script src="story-starts.js?v=1" defer></script><script src="create.js?v=flow9-2" defer></script><script src="draft-save.js?v=save-preview-2" defer></script>
 </body>
 </html>

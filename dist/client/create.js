@@ -629,7 +629,7 @@ $$('[data-next]').forEach(button=>button.addEventListener('click',()=>{
     if(!state.names){$('#step-1-error').textContent='Type their first name to start.';$('#names').focus();return;}
     $('#step-1-error').textContent='';$('#names').blur();
   }
-  if(state.step===9&&!$('input[name="story-mode"]:checked')){$('#step-9-error').textContent='Choose how you’d like the story written.';$('.mode-list input')?.focus();return;}
+  if(state.step===9&&!$('input[name="story-mode"]:checked')){$('#step-9-error').textContent='Pick one to carry on.';$('.mode-list input')?.focus();return;}
   if(state.step===8&&!$('input[name="age"]:checked')){$('#step-8-error').textContent='Tap their age to continue.';$('.age-list input')?.focus();return;}
   if(state.step===9){updateLive();if(!state.names){showStep(1);$('#step-1-error').textContent='Type their first name to start.';$('#names').focus();return;}}
   if(state.step===9){state.mood=($('input[name="mood"]:checked')||{}).value||'adventure';}
@@ -858,7 +858,7 @@ function paintHardback(){
  const first=name.split(/\s+/)[0]||'';
  $('#step-8-title').textContent=first?`How old is ${first}?`:'How old are they?';
  document.querySelectorAll('.age-sample').forEach(el=>{el.textContent='“'+el.dataset.s.split('{n}').join(first||'Your hero')+'”';}); fitAgeSamples();
- $('#step-9-title').textContent=first?`How should we write ${first}’s story?`:'How should we write their story?';$('#age-label').textContent=first?`How old is ${first}?`:'How old are they?';$('#love-label').textContent=first?`What does ${first} love?`:'What do they love?';
+ $('#step-9-title').textContent=first?`Who writes ${first}’s story?`:'Who writes their story?';$('#age-label').textContent=first?`How old is ${first}?`:'How old are they?';$('#love-label').textContent=first?`What does ${first} love?`:'What do they love?';
  el.style.fontSize='';const box=el.parentElement;let size=parseFloat(getComputedStyle(el).fontSize);
  while(size>12&&(el.scrollWidth>el.clientWidth+1||el.offsetHeight>box.clientHeight*.44)){size-=1;el.style.fontSize=size+'px';}
 }
