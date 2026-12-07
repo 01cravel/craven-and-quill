@@ -1638,3 +1638,8 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 .step[data-step="8"] .age-pick{margin:6px 0 0;border:0;padding:0}
 .step[data-step="8"] .age-list{grid-template-columns:1fr;gap:10px}
 #own-options label{display:block;font-size:.95rem;font-weight:700;color:var(--ink);margin:8px 0 8px}#own-options label span{margin-left:6px;font-size:.8em;font-weight:400;color:var(--muted)}
+
+/* 7 Dec 2026: Facebook visitors start on the photo screen with the name box on top. */
+.photo-name{margin:12px 0 4px}
+.photo-name .field-label{display:block;font-size:.95rem;font-weight:700;color:var(--ink);margin:0 0 8px}
+.photo-name input{margin:0}

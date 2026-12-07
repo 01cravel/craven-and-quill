@@ -19,3 +19,11 @@ test('photo comes straight after the name (4 Dec 2026)',()=>{
  assert.ok(js.includes("if(next===5||state.step===4)void preparePreview();"),'drawing starts when they reach their book, once everything is in');
  assert.ok(js.includes("if(state.step===2&&next===9&&$('input[name=\"age\"]:checked')"),'changing a photo later skips the taps they already answered');
 });
+
+test('Facebook ad visitors start on the photo screen with a name box (7 Dec 2026)',()=>{
+ assert.ok(html.includes('id="photo-name-wrap" hidden'),'name box on the photo screen, hidden for everyone else');
+ assert.ok(html.indexOf('id="photo-name"')<html.indexOf('id="photos"'),'name box sits above the photo upload');
+ assert.ok(js.includes("/^(mk_|rt_)/.test(creative)")&&js.includes('fbclid'),'spots Facebook ads by their ad code or click id');
+ assert.ok(js.includes("if(fromFacebookAd()&&state.step===1&&!$('#names').value.trim())"),'only a fresh visit jumps to the photo');
+ assert.ok(js.includes("if(!state.names){$('#step-2-error').textContent='Type their first name to continue.'"),'photo screen will not go on without a name');
+});

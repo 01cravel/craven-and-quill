@@ -652,7 +652,7 @@ $$('[data-next]').forEach(button=>button.addEventListener('click',()=>{
     if(state.mood==='own'&&!state.ownIdea){$('#step-4-error').textContent='Tell us what should happen, even in one sentence.';$('#own-idea').focus();return;}
     $('#step-4-error').textContent='';updateLive();
   }
-  if(state.step===2){updateLive();if(!$('#second-person').hidden&&!state.secondName){$('#step-2-error').textContent='Add the other person’s first name, or remove them.';$('#second-name').focus();return;}}
+  if(state.step===2){updateLive();if(!state.names){$('#step-2-error').textContent='Type their first name to continue.';($('#photo-name-wrap').hidden?$('#names'):$('#photo-name')).focus();return;}if(!$('#second-person').hidden&&!state.secondName){$('#step-2-error').textContent='Add the other person’s first name, or remove them.';$('#second-name').focus();return;}}
   if(state.step===2||(state.step===4&&!state.characterImages.length)){
     const photoReady=validPhotoCount()&&state.photoChecks.length===state.photos.length&&state.photoChecks.every(check=>check.pass)&&$('#photo-permission').checked;
     if(state.step===4&&!photoReady)showStep(2);
@@ -1398,3 +1398,24 @@ $('#draw-pages').addEventListener('click',()=>{
 });
 $('#meet-new-photo').addEventListener('click',()=>{track('preview_new_photo');showStep(2);});
 fillNames();
+
+// 7 Dec 2026: half of visitors leave the name screen within seconds, mostly Facebook ad taps.
+// Visitors from a Facebook ad start on the photo screen (what the ad promised), with the name box on top of it.
+// Everyone else still starts on the name screen, so the two can be compared.
+function fromFacebookAd(){
+  const q=new URLSearchParams(location.search),c=window.cqMeasurement?.context?.()||{};
+  const source=String(c.source||q.get('utm_source')||''),creative=String(c.creative||q.get('utm_content')||'');
+  return /^(facebook|fb|meta|instagram|ig)$/i.test(source)||Boolean(c.fbclid||q.get('fbclid'))||/^(mk_|rt_)/.test(creative);
+}
+{
+  const photoName=$('#photo-name');
+  // The main name box sits on a hidden screen, whose guard undoes input events, so set it and its kept value directly.
+  photoName.addEventListener('input',()=>{const names=$('#names');names.value=photoName.value;keptFieldValues.set(names,names.value);paintHardback();updateLive();window.dispatchEvent(new Event('cq-draft-change'));$('#step-2-error').textContent='';});
+  $('#names').addEventListener('input',()=>{if(document.activeElement!==photoName)photoName.value=$('#names').value;});
+  photoName.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();photoName.blur();}});
+  if(fromFacebookAd()&&state.step===1&&!$('#names').value.trim()){
+    document.body.classList.add('photo-start');$('#photo-name-wrap').hidden=false;
+    window.cqMeasurement?.record('photo_start');
+    showStep(2);
+  }
+}
