@@ -53686,14 +53686,14 @@ async function xmasCandidates(env2, days = 30) {
   }
   return { list: out, left };
 }
-function xmasMessage({ names = "", title: title2 = "", image, link, unsub, lastDay = "Monday 14 December" }) {
+function xmasMessage({ names = "", title: title2 = "", image, link, unsub }) {
   const name5 = String(names).trim().split(/\s+/)[0].slice(0, 40), t2 = String(title2).trim().slice(0, 120), e = escapeHtml;
   const Np = name5 ? poss(name5) : "their", book = t2 ? `\u201C${t2}\u201D` : `${Np} book`, button = name5 ? `Order ${Np} book` : "Order the book";
   const subject = name5 ? `Last chance to get ${Np} book for Christmas` : "Last chance to get the book for Christmas";
   const first = name5 ? `This is ${e(name5)}, drawn from the photo you sent us.` : "This is the character we drew from your photo.";
   const lines = [
     `${e(book)} is written and waiting, with ${e(name5 || "them")} on every page.`,
-    `To have it in time for Christmas, order by <b>${e(lastDay)}</b>. After that we can\u2019t promise it arrives before the 25th.`,
+    `To be sure it arrives in time for Christmas, order it <b>today</b>. Every book is drawn, printed and bound just for them, so it takes a little time.`,
     `I\u2019ve taken 10% off for you. It\u2019s already on, so there\u2019s nothing to type.`
   ];
   const after = ["You see and approve every page before we print. Want anything changed first? Just reply and I\u2019ll do it."];

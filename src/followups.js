@@ -881,13 +881,13 @@ export async function xmasCandidates(env,days=30){
   }
   return {list:out,left};
 }
-export function xmasMessage({names='',title='',image,link,unsub,lastDay='Monday 14 December'}){
+export function xmasMessage({names='',title='',image,link,unsub}){
   const name=String(names).trim().split(/\s+/)[0].slice(0,40),t=String(title).trim().slice(0,120),e=escapeHtml;
   const Np=name?poss(name):'their',book=t?`“${t}”`:`${Np} book`,button=name?`Order ${Np} book`:'Order the book';
   const subject=name?`Last chance to get ${Np} book for Christmas`:'Last chance to get the book for Christmas';
   const first=name?`This is ${e(name)}, drawn from the photo you sent us.`:'This is the character we drew from your photo.';
   const lines=[`${e(book)} is written and waiting, with ${e(name||'them')} on every page.`,
-    `To have it in time for Christmas, order by <b>${e(lastDay)}</b>. After that we can’t promise it arrives before the 25th.`,
+    `To be sure it arrives in time for Christmas, order it <b>today</b>. Every book is drawn, printed and bound just for them, so it takes a little time.`,
     `I’ve taken 10% off for you. It’s already on, so there’s nothing to type.`];
   const after=['You see and approve every page before we print. Want anything changed first? Just reply and I’ll do it.'];
   const p=x=>`<p style="margin:0 0 16px">${x}</p>`;
