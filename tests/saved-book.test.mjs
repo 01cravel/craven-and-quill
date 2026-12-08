@@ -75,7 +75,7 @@ test('saved book: prices per size match the server sums, and an old price is onl
  const run=order=>{const ctx={order,cat,Math};vm.runInNewContext(pricing+';out=JSON.stringify({sizes:sizes(),a4:priceFor("a4"),a5:priceFor("a5")});',ctx);return JSON.parse(ctx.out);};
  // The re-priced books: 10% thank-you on either size, "was £39.58" only on the A4 it was saved as.
  let r=run({size:'a4',amount:3058,fullPrice:false,priceWas:3958,discount:{code:'THANKYOU10PC',ownerGift:true,percent:10,amountPence:340,offBySize:{a4:340,a5:290}}});
- assert.deepEqual(r.sizes,['a4','a5']);assert.deepEqual(r.a4,{book:2999,post:399,off:340,what:'Thank-you 10% off',total:3058,was:3958});assert.deepEqual(r.a5,{book:2499,post:399,off:290,what:'Thank-you 10% off',total:2608,was:null});
+ assert.deepEqual(r.sizes,['a4','a5']);assert.deepEqual(r.a4,{book:2999,post:399,off:340,what:'Thank-you 10% off',total:3058,was:3958});assert.deepEqual(r.a5,{book:2499,post:399,off:290,what:'Thank-you 10% off',total:2608,was:2898});
  // No code: both sizes at today's prices.
  r=run({size:'a4',amount:3398,fullPrice:false,discount:null});assert.deepEqual(r.sizes,['a4','a5']);assert.equal(r.a4.total,3398);assert.equal(r.a5.total,2898);assert.equal(r.a4.off,0);
  // A one-off code was worked out for one size, so only that size is offered.
@@ -129,7 +129,7 @@ test('saved book: the Christmas order date shows until 14 December, says today o
  const body=between(source,'function xmasDays(){','// Small copies of the shopper');
  const at=(...when)=>{const Real=Date;class Fixed extends Real{constructor(...a){if(a.length)super(...a);else super(...when);}}const ctx={Date:Fixed,Math};vm.runInNewContext(body+';out=xmasDays();',ctx);return ctx.out;};
  assert.equal(at(2026,11,1,9),14);assert.equal(at(2026,11,14,10),1);assert.equal(at(2026,11,15,0),null);assert.equal(at(2026,8,20,10),null);assert.equal(at(2027,0,5,10),null);
- assert.match(source,/days<=1\?'Order today to have it for Christmas\.':'Order by 14 December to have it for Christmas\. '\+days\+' days left\.'/);
+ assert.match(source,/days<=1\|\|order\.discount\?\.ownerGift\?'Order today to have it for Christmas\.':'Order by 14 December to have it for Christmas\. '\+days\+' days left\.'/);
 });
 
 test('saved book: a test copy (the owner trying a customer link) logs nothing and changes nothing on that book',()=>{

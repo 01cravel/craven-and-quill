@@ -58,7 +58,8 @@ function priceFor(s){
   else if(d&&s===order.size){off=d.amountPence||0;what=d.firstOrder?'First order 10% off':'Offer '+(d.code||'');}
   let total=book+post-off;
   if(s===order.size&&total!==order.amount){total=order.amount;off=Math.max(0,book+post-total);if(!what)what='Discount';}
-  return {book,post,off,what,total,was:s===order.size&&order.priceWas>total?order.priceWas:null};
+  // 8 Dec 2026 (Luke): a thank-you discount shows the full price crossed out next to the new one.
+  return {book,post,off,what,total,was:s===order.size&&order.priceWas>total?order.priceWas:d?.ownerGift&&off>0?book+post:null};
 }
 function showBuy(){
   document.body.classList.add('is-buying');$('#status-view').hidden=true;$('#sb').hidden=false;
@@ -79,6 +80,9 @@ function showBuy(){
 }
 function renderPrices(){
   const p=priceFor(size);if(!p)return;
+  // 8 Dec 2026 (Luke): the Christmas email promises 10% already on and "order today". Say both where the price is.
+  const deal=$('#sb-deal'),gift=order.discount?.ownerGift&&p.off>0,xmas=Date.now()<Date.parse('2026-12-14T23:59:00Z');
+  if(deal){deal.hidden=!gift;deal.textContent=gift?(order.discount.percent?order.discount.percent+'% off, already on.':'Your discount is already on.')+(xmas?' Order today for Christmas.':''):'';}
   const bar=$('#sb-price');bar.replaceChildren(el('b','',money(p.total)));if(p.was)bar.append(el('s','',money(p.was)));bar.append(el('span','','with UK postage'));
   const box=$('#sb-sizes'),list=sizes();box.replaceChildren();
   for(const s of list){
@@ -98,7 +102,7 @@ function renderPrices(){
   $('#sb-total-book-price').textContent=money(p.book);$('#sb-total-off-line').hidden=!p.off;$('#sb-total-off-line').classList.toggle('is-off',!!p.off);$('#sb-total-off-what').textContent=p.what;$('#sb-total-off').textContent='−'+money(p.off);
   $('#sb-total-post').textContent=money(p.post);$('#sb-total-sum').textContent=money(p.total);if(!paying)$('#sb-paybtn-text').textContent='Pay '+money(p.total);
   $('#sb-code-ask').hidden=testCopy||!!order.discount||order.status!=='saved'||!$('#sb-code').hidden;
-  const days=xmasDays(),xmas=$('#sb-xmas');xmas.hidden=days===null;if(days!==null)xmas.textContent=days<=1?'Order today to have it for Christmas.':'Order by 14 December to have it for Christmas. '+days+' days left.';
+  const days=xmasDays(),xmas=$('#sb-xmas');xmas.hidden=days===null;if(days!==null)xmas.textContent=days<=1||order.discount?.ownerGift?'Order today to have it for Christmas.':'Order by 14 December to have it for Christmas. '+days+' days left.';
   paintCover();
 }
 // Our own Christmas order date, the same rule as the book maker. Gone once it has passed.
