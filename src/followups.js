@@ -565,6 +565,7 @@ async function v2Count(env,email){
   const r=await db(env,'SELECT stall_status,nudge_status FROM followup_v2 WHERE email=?1',email).first();
   let c=0;try{await env.DB.prepare(CHAR_TABLE).run();c=(await db(env,'SELECT 1 FROM character_sends WHERE email=?1',email).first())?1:0;}catch{}
   try{await env.DB.prepare(DROP_TABLE).run();if(await db(env,"SELECT 1 FROM price_drop_sends WHERE email=?1 AND status<>'sending'",email).first())c++;}catch{}
+  try{await env.DB.prepare(XMAS_TABLE).run();if(await db(env,"SELECT 1 FROM xmas_sends WHERE email=?1 AND status<>'sending'",email).first())c++;}catch{}
   return (r?.stall_status?1:0)+(r?.nudge_status?1:0)+c+(await wholeBookEmails(env,email)).length;
 }
 
@@ -849,5 +850,79 @@ export async function sendPriceDropEmails(env,{to,owner,only=null,limit=10,build
     out[r.accepted?'accepted':'unknown']++;out.sent.push({email:c.email,orderId:c.orderId,accepted:r.accepted});await new Promise(x=>setTimeout(x,600));
   }
   out.left=Math.max(0,list.length-out.sent.length-out.skipped);
+  return out;
+}
+
+// ----- Christmas last-chance email (8 Dec 2026, Luke) -----
+// "a proper follow up like we did with the others showing them their character ... last chance for Christmas ... 10% off".
+// For shoppers who made a character in the last few weeks and never bought. Opens with their own character, the real
+// Christmas order date, and 10% off that is already on (the order desk puts it on their book page before sending; a
+// saved book opens the maker, which adds the 10% itself). Once per person, ever, and it counts toward the cap of three.
+const XMAS_TABLE='CREATE TABLE IF NOT EXISTS xmas_sends (email TEXT PRIMARY KEY, status TEXT NOT NULL, sent_at TEXT, provider_id TEXT, order_id TEXT)';
+export async function xmasCandidates(env,days=30){
+  await ensureCharTables(env);await env.DB.prepare(XMAS_TABLE).run();
+  const since=new Date(Date.now()-days*86400000).toISOString();
+  const rows=(await db(env,`SELECT f.email,f.episode_id,MAX(p.created_at) AS at FROM preview_receipts p JOIN followup_sequences f ON f.email=lower(p.email)
+    WHERE p.status='succeeded' AND p.created_at>?1 AND f.consent_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM customer_orders o WHERE lower(o.email)=f.email AND o.payment_status='paid')
+    AND NOT EXISTS (SELECT 1 FROM xmas_sends x WHERE x.email=f.email)
+    GROUP BY f.email ORDER BY at DESC LIMIT 80`,since).all()).results||[];
+  await env.DB.prepare(DETAILS).run();
+  const out=[],left=[];
+  for(const r of rows){
+    if(V2_SKIP.test(r.email))continue;
+    const d=await db(env,'SELECT names,title FROM followup_details WHERE email=?1',r.email).first();
+    const who={email:r.email,names:d?.names||'',title:d?.title||'',at:r.at,episode:r.episode_id};
+    if(!await env.BOOK_ASSETS.head('followup/'+await sha(r.email)).catch(()=>null)){left.push({...who,why:'no character picture kept'});continue;}
+    const sent=await v2Count(env,r.email);
+    if(sent>=V2_MAX){left.push({...who,why:`already had ${sent} follow-ups`});continue;}
+    out.push({...who,followups:sent});
+  }
+  return {list:out,left};
+}
+export function xmasMessage({names='',title='',image,link,unsub,lastDay='Monday 14 December'}){
+  const name=String(names).trim().split(/\s+/)[0].slice(0,40),t=String(title).trim().slice(0,120),e=escapeHtml;
+  const Np=name?poss(name):'their',book=t?`“${t}”`:`${Np} book`,button=name?`Order ${Np} book`:'Order the book';
+  const subject=name?`Last chance to get ${Np} book for Christmas`:'Last chance to get the book for Christmas';
+  const first=name?`This is ${e(name)}, drawn from the photo you sent us.`:'This is the character we drew from your photo.';
+  const lines=[`${e(book)} is written and waiting, with ${e(name||'them')} on every page.`,
+    `To have it in time for Christmas, order by <b>${e(lastDay)}</b>. After that we can’t promise it arrives before the 25th.`,
+    `I’ve taken 10% off for you. It’s already on, so there’s nothing to type.`];
+  const after=['You see and approve every page before we print. Want anything changed first? Just reply and I’ll do it.'];
+  const p=x=>`<p style="margin:0 0 16px">${x}</p>`;
+  const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(subject)}</title></head><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
+<p style="margin:0 0 16px">Hi,</p>${p(first)}
+${image?`<p style="margin:0 0 20px"><a href="${e(link)}"><img src="${e(image)}" width="320" alt="${e(name?name+', drawn as a storybook character':'Your storybook character')}" style="display:block;width:100%;max-width:320px;height:auto;border:0;border-radius:8px"></a></p>`:''}
+${lines.map(p).join('')}
+<p style="margin:20px 0 10px"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(button)}</a></p>
+<p style="margin:0 0 24px;font:14px/1.5 ${SANS};color:#5b6b65">If the button doesn’t open, <a href="${e(link)}" style="color:#17332c">tap here for the book</a>.</p>
+${after.map(p).join('')}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
+<p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You made a free book preview with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
+  const strip=x=>x.replace(/<[^>]+>/g,'').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+  const text=['Hi,',strip(first),...lines.map(strip),`${button}: ${link}`,...after,'Luke\nCraven & Quill',`Unsubscribe: ${unsub}`].join('\n\n');
+  return {subject,html,text};
+}
+// to:'owner' sends one test (for the first candidate, or the one named in only) to the owner. to:'customers' sends to
+// every candidate in only. prepare(c,isTest) returns {link,title} and, for real sends, puts the 10% on their book first.
+export async function sendXmasEmails(env,{to,owner,only=null,days=30,prepare,lastDay}){
+  if(!env.RESEND_API_KEY||!env.ORDER_EMAIL_FROM)return {error:'Email is not configured.'};
+  const {list:all}=await xmasCandidates(env,days),list=all.filter(c=>!only||only.includes(c.email));
+  const out={candidates:list.length,accepted:0,unknown:0,skipped:[],sent:[]};
+  const build=async(c,isTest)=>{const r=await prepare(c,isTest);return {mail:xmasMessage({names:c.names,title:r.title||c.title,image:`https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`,link:r.link,unsub:unsubFor(c.episode),lastDay}),order:r.order||null};};
+  if(to==='owner'){
+    if(!list.length)return out;const c=list[0],{mail}=await build(c,true);
+    const r=await v2Send(env,{email:owner,token:c.episode,mail:{...mail,subject:'[Test] '+mail.subject},key:`xmas-test-${c.episode}-${Date.now()}`});
+    return {...out,test:{for:c.email,accepted:r.accepted}};
+  }
+  if(to!=='customers'||!only?.length)return {error:'Name who receives this email.'};
+  for(const c of list){
+    if(!await v2Allowed(env,c.email)||await v2Count(env,c.email)>=V2_MAX){out.skipped.push({email:c.email,why:'not allowed or at the cap'});continue;}
+    const claimed=await db(env,"INSERT INTO xmas_sends (email,status) VALUES (?1,'sending') ON CONFLICT(email) DO NOTHING RETURNING email",c.email).first();if(!claimed){out.skipped.push({email:c.email,why:'already sent'});continue;}
+    let built;try{built=await build(c,false);}catch(e){await db(env,'DELETE FROM xmas_sends WHERE email=?1 AND status=?2',c.email,'sending').run();out.skipped.push({email:c.email,why:String(e?.message||e).slice(0,200)});continue;}
+    const r=await v2Send(env,{email:c.email,token:c.episode,mail:built.mail,key:`xmas-${c.episode}`});
+    await db(env,'UPDATE xmas_sends SET status=?1,sent_at=?2,provider_id=?3,order_id=?4 WHERE email=?5',r.accepted?'accepted':'unknown',now(),r.providerId,built.order,c.email).run();
+    out[r.accepted?'accepted':'unknown']++;out.sent.push(c.email);await new Promise(x=>setTimeout(x,600));
+  }
   return out;
 }

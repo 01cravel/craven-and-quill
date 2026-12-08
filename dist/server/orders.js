@@ -53297,6 +53297,11 @@ async function v2Count(env2, email) {
     if (await db(env2, "SELECT 1 FROM price_drop_sends WHERE email=?1 AND status<>'sending'", email).first()) c++;
   } catch {
   }
+  try {
+    await env2.DB.prepare(XMAS_TABLE).run();
+    if (await db(env2, "SELECT 1 FROM xmas_sends WHERE email=?1 AND status<>'sending'", email).first()) c++;
+  } catch {
+  }
   return (r?.stall_status ? 1 : 0) + (r?.nudge_status ? 1 : 0) + c + (await wholeBookEmails(env2, email)).length;
 }
 function v2Message(kind, { names = "", title: title2 = "", link, unsub, today = Date.now() }) {
@@ -53651,6 +53656,101 @@ async function sendPriceDropEmails(env2, { to, owner, only = null, limit = 10, b
   out.left = Math.max(0, list.length - out.sent.length - out.skipped);
   return out;
 }
+var XMAS_TABLE = "CREATE TABLE IF NOT EXISTS xmas_sends (email TEXT PRIMARY KEY, status TEXT NOT NULL, sent_at TEXT, provider_id TEXT, order_id TEXT)";
+async function xmasCandidates(env2, days = 30) {
+  await ensureCharTables(env2);
+  await env2.DB.prepare(XMAS_TABLE).run();
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  const rows = (await db(env2, `SELECT f.email,f.episode_id,MAX(p.created_at) AS at FROM preview_receipts p JOIN followup_sequences f ON f.email=lower(p.email)
+    WHERE p.status='succeeded' AND p.created_at>?1 AND f.consent_at IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM customer_quotes q WHERE q.email=f.email AND q.offer_unsubscribed_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM customer_orders o WHERE lower(o.email)=f.email AND o.payment_status='paid')
+    AND NOT EXISTS (SELECT 1 FROM xmas_sends x WHERE x.email=f.email)
+    GROUP BY f.email ORDER BY at DESC LIMIT 80`, since).all()).results || [];
+  await env2.DB.prepare(DETAILS).run();
+  const out = [], left = [];
+  for (const r of rows) {
+    if (V2_SKIP.test(r.email)) continue;
+    const d = await db(env2, "SELECT names,title FROM followup_details WHERE email=?1", r.email).first();
+    const who = { email: r.email, names: d?.names || "", title: d?.title || "", at: r.at, episode: r.episode_id };
+    if (!await env2.BOOK_ASSETS.head("followup/" + await sha(r.email)).catch(() => null)) {
+      left.push({ ...who, why: "no character picture kept" });
+      continue;
+    }
+    const sent = await v2Count(env2, r.email);
+    if (sent >= V2_MAX) {
+      left.push({ ...who, why: `already had ${sent} follow-ups` });
+      continue;
+    }
+    out.push({ ...who, followups: sent });
+  }
+  return { list: out, left };
+}
+function xmasMessage({ names = "", title: title2 = "", image, link, unsub, lastDay = "Monday 14 December" }) {
+  const name5 = String(names).trim().split(/\s+/)[0].slice(0, 40), t2 = String(title2).trim().slice(0, 120), e = escapeHtml;
+  const Np = name5 ? poss(name5) : "their", book = t2 ? `\u201C${t2}\u201D` : `${Np} book`, button = name5 ? `Order ${Np} book` : "Order the book";
+  const subject = name5 ? `Last chance to get ${Np} book for Christmas` : "Last chance to get the book for Christmas";
+  const first = name5 ? `This is ${e(name5)}, drawn from the photo you sent us.` : "This is the character we drew from your photo.";
+  const lines = [
+    `${e(book)} is written and waiting, with ${e(name5 || "them")} on every page.`,
+    `To have it in time for Christmas, order by <b>${e(lastDay)}</b>. After that we can\u2019t promise it arrives before the 25th.`,
+    `I\u2019ve taken 10% off for you. It\u2019s already on, so there\u2019s nothing to type.`
+  ];
+  const after = ["You see and approve every page before we print. Want anything changed first? Just reply and I\u2019ll do it."];
+  const p = (x) => `<p style="margin:0 0 16px">${x}</p>`;
+  const html2 = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(subject)}</title></head><body style="margin:0;background:#ffffff"><div style="max-width:520px;margin:0 auto;padding:24px 20px;font:17px/1.6 ${SERIF};color:#1f2a26">
+<p style="margin:0 0 16px">Hi,</p>${p(first)}
+${image ? `<p style="margin:0 0 20px"><a href="${e(link)}"><img src="${e(image)}" width="320" alt="${e(name5 ? name5 + ", drawn as a storybook character" : "Your storybook character")}" style="display:block;width:100%;max-width:320px;height:auto;border:0;border-radius:8px"></a></p>` : ""}
+${lines.map(p).join("")}
+<p style="margin:20px 0 10px"><a href="${e(link)}" style="display:inline-block;background:#17332c;color:#ffffff;padding:14px 26px;border-radius:999px;text-decoration:none;font:bold 16px ${SANS}">${e(button)}</a></p>
+<p style="margin:0 0 24px;font:14px/1.5 ${SANS};color:#5b6b65">If the button doesn\u2019t open, <a href="${e(link)}" style="color:#17332c">tap here for the book</a>.</p>
+${after.map(p).join("")}<p style="margin:0 0 28px">Luke<br>Craven &amp; Quill</p>
+<p style="margin:0;font:12px/1.5 ${SANS};color:#7a817e">You made a free book preview with us and agreed to a few emails about it. <a href="${e(unsub)}" style="color:#7a817e">Unsubscribe</a></p></div></body></html>`;
+  const strip = (x) => x.replace(/<[^>]+>/g, "").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const text = ["Hi,", strip(first), ...lines.map(strip), `${button}: ${link}`, ...after, "Luke\nCraven & Quill", `Unsubscribe: ${unsub}`].join("\n\n");
+  return { subject, html: html2, text };
+}
+async function sendXmasEmails(env2, { to, owner, only = null, days = 30, prepare, lastDay }) {
+  if (!env2.RESEND_API_KEY || !env2.ORDER_EMAIL_FROM) return { error: "Email is not configured." };
+  const { list: all } = await xmasCandidates(env2, days), list = all.filter((c) => !only || only.includes(c.email));
+  const out = { candidates: list.length, accepted: 0, unknown: 0, skipped: [], sent: [] };
+  const build = async (c, isTest) => {
+    const r = await prepare(c, isTest);
+    return { mail: xmasMessage({ names: c.names, title: r.title || c.title, image: `https://cravenandquill.com/api/orders/followup-character?t=${encodeURIComponent(c.episode)}`, link: r.link, unsub: unsubFor(c.episode), lastDay }), order: r.order || null };
+  };
+  if (to === "owner") {
+    if (!list.length) return out;
+    const c = list[0], { mail } = await build(c, true);
+    const r = await v2Send(env2, { email: owner, token: c.episode, mail: { ...mail, subject: "[Test] " + mail.subject }, key: `xmas-test-${c.episode}-${Date.now()}` });
+    return { ...out, test: { for: c.email, accepted: r.accepted } };
+  }
+  if (to !== "customers" || !only?.length) return { error: "Name who receives this email." };
+  for (const c of list) {
+    if (!await v2Allowed(env2, c.email) || await v2Count(env2, c.email) >= V2_MAX) {
+      out.skipped.push({ email: c.email, why: "not allowed or at the cap" });
+      continue;
+    }
+    const claimed = await db(env2, "INSERT INTO xmas_sends (email,status) VALUES (?1,'sending') ON CONFLICT(email) DO NOTHING RETURNING email", c.email).first();
+    if (!claimed) {
+      out.skipped.push({ email: c.email, why: "already sent" });
+      continue;
+    }
+    let built;
+    try {
+      built = await build(c, false);
+    } catch (e) {
+      await db(env2, "DELETE FROM xmas_sends WHERE email=?1 AND status=?2", c.email, "sending").run();
+      out.skipped.push({ email: c.email, why: String(e?.message || e).slice(0, 200) });
+      continue;
+    }
+    const r = await v2Send(env2, { email: c.email, token: c.episode, mail: built.mail, key: `xmas-${c.episode}` });
+    await db(env2, "UPDATE xmas_sends SET status=?1,sent_at=?2,provider_id=?3,order_id=?4 WHERE email=?5", r.accepted ? "accepted" : "unknown", now(), r.providerId, built.order, c.email).run();
+    out[r.accepted ? "accepted" : "unknown"]++;
+    out.sent.push(c.email);
+    await new Promise((x) => setTimeout(x, 600));
+  }
+  return out;
+}
 
 // dist/server/story.js
 var TEXT_LIMIT = 1500;
@@ -53978,6 +54078,28 @@ async function olderCharacters(env2, only = null) {
   if (!found.length) return [];
   const receipts = new Map(((await q(env2, "SELECT id,created_at FROM preview_receipts WHERE status='succeeded' AND id IN (SELECT value FROM json_each(?1))", JSON.stringify(found.map((x) => x.previewId))).all()).results || []).map((x) => [x.id, x]));
   return found.filter((x) => receipts.has(x.previewId)).map((x) => ({ ...x, preview: receipts.get(x.previewId) })).sort((a, b) => String(b.savedAt || "").localeCompare(String(a.savedAt || "")));
+}
+async function giftDiscount(env2, o, b, actor) {
+  const id = o.id;
+  const percent = b.percent === void 0 || b.percent === null ? null : b.percent;
+  if (percent === null) {
+    const p = Number(b.amountPence);
+    requireThat(b.confirm === true && Number.isInteger(p) && p >= 100 && p <= 1e3, "Choose an amount between \xA31 and \xA310.");
+  } else requireThat(b.confirm === true && Number.isInteger(percent) && percent >= 5 && percent <= 20, "Choose a percent between 5 and 20.");
+  const pence = percent === null ? Number(b.amountPence) : Math.round(orderTotal(o.size, !!o.data.fullPrice) * percent / 100);
+  requireThat(o.payment_status === "unpaid" && ["saved", "awaiting_payment"].includes(o.status) && !o.data.discount, "Only an unpaid book with no other offer can be given this.", 409);
+  if (o.session_id) {
+    requireThat(o.data.payment?.provider === "ziina", "Check this order\u2019s payment first.", 409);
+    const p = await ziinaSync(env2, o);
+    requireThat(["requires_payment_instrument", "requires_user_action", "failed", "canceled"].includes(p.status), "A payment is in progress. Try again shortly.", 409);
+    o.data.failedPayments = [...o.data.failedPayments || [], { ...o.data.payment, sessionId: o.session_id, endedStatus: p.status, replacedForDiscount: pence, clearedAt: now2() }];
+    o.data.payment = null;
+  }
+  o.data.discount = { code: percent === null ? "THANKYOU" + Math.round(pence / 100) : "THANKYOU" + percent + "PC", ...percent === null ? {} : { percent }, amountPence: pence, ownerGift: true, at: now2() };
+  const changed = await q(env2, "UPDATE customer_orders SET amount=?1,session_id=NULL,status='saved',state=?2,revision=revision+1,updated_at=?3 WHERE id=?4 AND revision=?5 AND payment_status='unpaid' RETURNING id", orderTotal(o.size, !!o.data.fullPrice) - pence, JSON.stringify(o.data), now2(), id, o.revision).first();
+  requireThat(changed, "This order changed. Reload.", 409);
+  await audit(env2, id, "gift_discount", actor, { amountPence: pence, ...percent === null ? {} : { percent } });
+  return get(env2, id);
 }
 function publicOrder(o, isAdmin = false) {
   const d = o.data;
@@ -54776,6 +54898,40 @@ You can stop offer emails here: ${unsubscribe}`;
       for (const x of r.sent || []) await audit(env2, x.orderId, "price_drop_email", "cravenluke@gmail.com", { sent: x.accepted });
       return reply({ ...r, sent: (r.sent || []).map((x) => ({ email: x.email, accepted: x.accepted })) });
     }
+    if (path === "/api/orders/admin/xmas-emails") {
+      requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
+      const days = Math.min(45, Number(url.searchParams.get("days")) || 30);
+      if (req.method === "GET") {
+        const r2 = await xmasCandidates(env2, days);
+        const withBooks = [];
+        for (const c of r2.list) {
+          const row = await q(env2, "SELECT id,amount,status,state FROM customer_orders WHERE lower(email)=?1 AND payment_status='unpaid' ORDER BY created_at DESC LIMIT 1", c.email).first();
+          let book = null;
+          if (row) {
+            const d = JSON.parse(row.state);
+            book = { id: row.id, amount: row.amount, status: row.status, discount: d.discount?.code || null };
+          }
+          withBooks.push({ email: c.email, names: c.names, title: c.title, at: c.at, followups: c.followups, book });
+        }
+        return reply({ candidates: withBooks, left: r2.left.map((x) => ({ email: x.email, names: x.names, why: x.why })) });
+      }
+      const b2 = await req.json().catch(() => ({}));
+      requireThat(b2.confirm === true && ["owner", "customers"].includes(b2.to), "Choose who receives this email.");
+      const prepare = async (c, isTest) => {
+        const row = await q(env2, "SELECT id FROM customer_orders WHERE lower(email)=?1 AND payment_status='unpaid' AND status IN ('saved','awaiting_payment') ORDER BY created_at DESC LIMIT 1", c.email).first();
+        if (!row) return { link: `https://cravenandquill.com/create?utm_source=email&utm_medium=email&utm_campaign=xmas_last&utm_content=character${await (async () => {
+          const l = await openChaseLink(env2, c.email);
+          return l ? `#draft=${l.draftId}&key=${l.token}` : "";
+        })()}` };
+        let o2 = await get(env2, row.id);
+        if (!isTest && !o2.data.discount) o2 = await giftDiscount(env2, o2, { confirm: true, percent: 10 }, "owner:xmas-email");
+        requireThat(isTest || o2.data.discount?.ownerGift || o2.data.discount?.firstOrder, "Their book has another kind of code, so the 10% could not be added.", 409);
+        return { order: o2.id, title: o2.data.story?.title || "", link: `https://cravenandquill.com/order.html?id=${o2.id}&utm_source=email&utm_medium=email&utm_campaign=xmas_last&utm_content=character${isTest ? "&test=1" : ""}#key=${await privateKey(env2, o2.data.privateKey, true)}` };
+      };
+      const r = await sendXmasEmails(env2, { to: b2.to, owner: "cravenluke@gmail.com", only: Array.isArray(b2.only) ? b2.only.map((x) => String(x).toLowerCase()) : null, days, prepare, lastDay: typeof b2.lastDay === "string" && b2.lastDay.length < 40 ? b2.lastDay : void 0 });
+      requireThat(!r.error, r.error || "", 503);
+      return reply(r);
+    }
     if (path === "/api/orders/admin/character-emails") {
       requireThat(await admin(req, env2), "Sign in with an email link sent to the owner.", 401);
       if (req.method === "GET") return reply({ candidates: (await characterCandidates(env2, Math.min(30, Number(url.searchParams.get("days")) || 14))).map((c) => ({ email: c.email, names: c.names, title: c.title, at: c.at, savedBook: c.savedBook })) });
@@ -55150,27 +55306,7 @@ Order desk: ${url.origin}/orders` }), signal: AbortSignal.timeout(1e4) });
       else fresh.data.peekWeb.scenes[index] = key2;
       return reply(publicOrder(await save(env2, fresh, fresh.data), true));
     }
-    if (action === "gift-discount") {
-      const percent = b.percent === void 0 || b.percent === null ? null : b.percent;
-      if (percent === null) {
-        const p = Number(b.amountPence);
-        requireThat(b.confirm === true && Number.isInteger(p) && p >= 100 && p <= 1e3, "Choose an amount between \xA31 and \xA310.");
-      } else requireThat(b.confirm === true && Number.isInteger(percent) && percent >= 5 && percent <= 20, "Choose a percent between 5 and 20.");
-      const pence = percent === null ? Number(b.amountPence) : Math.round(orderTotal(o.size, !!o.data.fullPrice) * percent / 100);
-      requireThat(o.payment_status === "unpaid" && ["saved", "awaiting_payment"].includes(o.status) && !o.data.discount, "Only an unpaid book with no other offer can be given this.", 409);
-      if (o.session_id) {
-        requireThat(o.data.payment?.provider === "ziina", "Check this order\u2019s payment first.", 409);
-        const p = await ziinaSync(env2, o);
-        requireThat(["requires_payment_instrument", "requires_user_action", "failed", "canceled"].includes(p.status), "A payment is in progress. Try again shortly.", 409);
-        o.data.failedPayments = [...o.data.failedPayments || [], { ...o.data.payment, sessionId: o.session_id, endedStatus: p.status, replacedForDiscount: pence, clearedAt: now2() }];
-        o.data.payment = null;
-      }
-      o.data.discount = { code: percent === null ? "THANKYOU" + Math.round(pence / 100) : "THANKYOU" + percent + "PC", ...percent === null ? {} : { percent }, amountPence: pence, ownerGift: true, at: now2() };
-      const changed = await q(env2, "UPDATE customer_orders SET amount=?1,session_id=NULL,status='saved',state=?2,revision=revision+1,updated_at=?3 WHERE id=?4 AND revision=?5 AND payment_status='unpaid' RETURNING id", orderTotal(o.size, !!o.data.fullPrice) - pence, JSON.stringify(o.data), now2(), id, o.revision).first();
-      requireThat(changed, "This order changed. Reload.", 409);
-      await audit(env2, id, "gift_discount", actor, { amountPence: pence, ...percent === null ? {} : { percent } });
-      return reply(publicOrder(await get(env2, id), true));
-    }
+    if (action === "gift-discount") return reply(publicOrder(await giftDiscount(env2, o, b, actor), true));
     if (action === "preview-book") {
       const unpaidOk = o.payment_status === "unpaid" && o.data.prebuilt && (o.status === "saved" && !o.session_id || o.status === "awaiting_payment" && o.data.payment?.provider === "ziina");
       requireThat(unpaidOk, "Only a drawn-early, unpaid book can have a preview book.", 409);
