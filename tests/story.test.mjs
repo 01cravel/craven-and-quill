@@ -55,13 +55,13 @@ test('refusals, incomplete or malformed provider results never return a usable r
 
 test('durable daily ceiling permits attempt 50 and rejects attempt 51 without another provider call',async()=>{
   const original=globalThis.fetch,DB=testDb(),day=new Date().toISOString().slice(0,10);DB.sqlite.prepare('INSERT INTO story_daily_usage VALUES (?,49)').run(day);let calls=0;
-  globalThis.fetch=async()=>{calls++;return Response.json(result(draft()));};
+  globalThis.fetch=async(_u,o)=>{if(JSON.parse(o.body).text.format.name!=='story_check')calls++;return Response.json(result(draft()));};
   try{const env={DB,OPENAI_API_KEY:'server-only'};assert.equal((await worker.fetch(request(),env)).status,200);assert.equal((await worker.fetch(request(),env)).status,429);assert.equal(calls,1);assert.equal(DB.sqlite.prepare('SELECT attempts FROM story_daily_usage').get().attempts,50);}finally{globalThis.fetch=original;}
 });
 
 test('server cookie allows initial story plus three rewrites, including refresh and concurrent requests',async()=>{
  const original=globalThis.fetch,DB=testDb();let calls=0;
- globalThis.fetch=async()=>{calls++;return Response.json(result(draft()));};
+ globalThis.fetch=async(_u,o)=>{if(JSON.parse(o.body).text.format.name!=='story_check')calls++;return Response.json(result(draft()));};
  try{
   const env={DB,OPENAI_API_KEY:'server-only'};
   const first=await worker.fetch(request(),env);const cookie=first.headers.get('Set-Cookie').split(';')[0];
@@ -73,4 +73,14 @@ test('server cookie allows initial story plus three rewrites, including refresh 
   const reset=request();reset.headers.set('Cookie',cookie);
   assert.equal((await worker.fetch(reset,env)).status,429);assert.equal(calls,4);
  }finally{globalThis.fetch=original;}
+});
+
+test('parent check replaces a weird draft with its corrected story, and keeps the draft when the check fails',async()=>{
+  const {checkStory}=await import('../dist/server/story.js');
+  const weird=draft(),fixed=draft();fixed.spreads[1].text='A storm in the night scared the animals, so they hid.';
+  let sent=null;const ok=await checkStory({OPENAI_API_KEY:'k',fetch:async(_u,o)=>{sent=JSON.parse(o.body);return Response.json(result({problems:['Animals freeze for no reason'],...fixed}));}},inputs,weird);
+  assert.equal(sent.text.format.name,'story_check');assert.equal(sent.model,'gpt-4.1');assert.match(sent.instructions,/sensible parent/);
+  assert.equal(ok.story.spreads[1].text,fixed.spreads[1].text);assert.deepEqual(ok.problems,['Animals freeze for no reason']);
+  const clean=await checkStory({OPENAI_API_KEY:'k',fetch:async()=>Response.json(result({problems:[],...fixed}))},inputs,weird);assert.equal(clean.story,weird);
+  const down=await checkStory({OPENAI_API_KEY:'k',fetch:async()=>{throw Error('down');}},inputs,weird);assert.equal(down.story,weird);assert.deepEqual(down.problems,[]);
 });
