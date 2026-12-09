@@ -81,8 +81,8 @@ function showBuy(){
 function renderPrices(){
   const p=priceFor(size);if(!p)return;
   // 8 Dec 2026 (Luke): the Christmas email promises 10% already on and "order today". Say both where the price is.
-  const deal=$('#sb-deal'),gift=order.discount?.ownerGift&&p.off>0,xmas=Date.now()<Date.parse('2026-12-14T23:59:00Z');
-  if(deal){deal.hidden=!gift;deal.textContent=gift?(order.discount.percent?order.discount.percent+'% off, already on.':'Your discount is already on.')+(xmas?' Order today for Christmas.':''):'';}
+  const deal=$('#sb-deal'),gift=order.discount?.ownerGift&&p.off>0,beforeXmas=Date.now()<Date.parse('2026-12-14T23:59:00Z');
+  if(deal){deal.hidden=!gift;deal.textContent=gift?(order.discount.percent?order.discount.percent+'% off, already on.':'Your discount is already on.')+(beforeXmas?' Order today for Christmas.':''):'';}
   const bar=$('#sb-price');bar.replaceChildren(el('b','',money(p.total)));if(p.was)bar.append(el('s','',money(p.was)));bar.append(el('span','','with UK postage'));
   const box=$('#sb-sizes'),list=sizes();box.replaceChildren();
   for(const s of list){
