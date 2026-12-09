@@ -418,7 +418,7 @@ export async function ordersApi(req,env){const url=new URL(req.url),path=url.pat
   const prepare=async(c,isTest)=>{const row=await q(env,"SELECT id FROM customer_orders WHERE lower(email)=?1 AND payment_status='unpaid' AND status IN ('saved','awaiting_payment') ORDER BY created_at DESC LIMIT 1",c.email).first();
    // 8 Dec (Luke): never the maker. Only a finished book page (cover, drawn pages, price, pay) is good enough.
    requireThat(row,'No book page yet. Make one from their saved book first.',409);
-   let o=await get(env,row.id);requireThat((o.data.peekWeb?.cover||o.data.art?.cover)&&(o.data.peekWeb?.scenes||o.data.art?.scenes||[]).filter(Boolean).length>=3,'Their book page has no cover or fewer than 3 drawn pages.',409);
+   let o=await get(env,row.id);requireThat((o.data.peekWeb?.cover||o.data.art?.cover)&&Array.from({length:10},(_,i)=>o.data.peekWeb?.scenes?.[i]||o.data.art?.scenes?.[i]).filter(Boolean).length>=3,'Their book page has no cover or fewer than 3 drawn pages.',409);
    if(!isTest&&!o.data.discount)o=await giftDiscount(env,o,{confirm:true,percent:10},'owner:xmas-email');
    requireThat(isTest||o.data.discount?.ownerGift||o.data.discount?.firstOrder,'Their book has another kind of code, so the 10% could not be added.',409);
    return {order:o.id,title:o.data.story?.title||'',link:`https://cravenandquill.com/order.html?id=${o.id}&utm_source=email&utm_medium=email&utm_campaign=xmas_last&utm_content=character${isTest?'&test=1':''}#key=${await privateKey(env,o.data.privateKey,true)}`};};

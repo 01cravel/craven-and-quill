@@ -54994,7 +54994,7 @@ You can stop offer emails here: ${unsubscribe}`;
         const row = await q(env2, "SELECT id FROM customer_orders WHERE lower(email)=?1 AND payment_status='unpaid' AND status IN ('saved','awaiting_payment') ORDER BY created_at DESC LIMIT 1", c.email).first();
         requireThat(row, "No book page yet. Make one from their saved book first.", 409);
         let o2 = await get(env2, row.id);
-        requireThat((o2.data.peekWeb?.cover || o2.data.art?.cover) && (o2.data.peekWeb?.scenes || o2.data.art?.scenes || []).filter(Boolean).length >= 3, "Their book page has no cover or fewer than 3 drawn pages.", 409);
+        requireThat((o2.data.peekWeb?.cover || o2.data.art?.cover) && Array.from({ length: 10 }, (_2, i4) => o2.data.peekWeb?.scenes?.[i4] || o2.data.art?.scenes?.[i4]).filter(Boolean).length >= 3, "Their book page has no cover or fewer than 3 drawn pages.", 409);
         if (!isTest && !o2.data.discount) o2 = await giftDiscount(env2, o2, { confirm: true, percent: 10 }, "owner:xmas-email");
         requireThat(isTest || o2.data.discount?.ownerGift || o2.data.discount?.firstOrder, "Their book has another kind of code, so the 10% could not be added.", 409);
         return { order: o2.id, title: o2.data.story?.title || "", link: `https://cravenandquill.com/order.html?id=${o2.id}&utm_source=email&utm_medium=email&utm_campaign=xmas_last&utm_content=character${isTest ? "&test=1" : ""}#key=${await privateKey(env2, o2.data.privateKey, true)}` };
