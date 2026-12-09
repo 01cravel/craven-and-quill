@@ -764,3 +764,17 @@ test('saved-book page: a re-priced book says what it cost before, only while it 
  const o=await state(env,id);assert.equal((await request(env,'/'+id+'/checkout',{revision:o.revision,size:'a5'})).status,200);
  pub=await (await request(env,'/'+id)).json();assert.equal(pub.size,'a5');assert.equal(pub.priceWas,undefined,'no old price is claimed for a size the book was never priced at');
 });
+
+test('picture check: owner only, needs phone pages, sends every page plus the photo, saves issues for this PDF',async()=>{
+ const env=environment(),{id}=await create(env);await paid(env,id);let o=await upload(env,id);env.OPENAI_API_KEY='test-key';
+ assert.equal((await request(env,'/'+id+'/picture-check',{revision:o.revision})).status,403);
+ assert.equal((await request(env,'/'+id+'/picture-check',{revision:o.revision},{admin:true})).status,409);
+ const row=await state(env,id),jpeg=new Uint8Array([0xFF,0xD8,1,2,3]),keys=[];
+ for(let i=0;i<BOOK.pdfPages;i++){const k=crypto.randomUUID();keys.push(k);await env.BOOK_ASSETS.put(`orders/${id}/${k}`,jpeg,{httpMetadata:{contentType:'image/jpeg'}});}
+ await env.BOOK_ASSETS.put(`photos/${row.data.previewId}/1`,jpeg,{httpMetadata:{contentType:'image/jpeg'}});
+ row.data.proofWeb={hash:row.data.proof.hash,pages:keys};env.DB.sqlite.prepare('UPDATE customer_orders SET state=? WHERE id=?').run(JSON.stringify(row.data),id);
+ let sent=null;env.fetch=async(url,init)=>{assert.ok(String(url).includes('/v1/responses'));sent=JSON.parse(init.body);return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({summary:'Two pages repeat a pose.',issues:[{page:9,problem:'Same twirl as page 3.',fix:'Redraw page 9 as a gentle sway.'}]})}]}]});};
+ o=await state(env,id);const r=await request(env,'/'+id+'/picture-check',{revision:o.revision},{admin:true});assert.equal(r.status,200);const d=await r.json();
+ assert.equal(sent.text.format.name,'picture_check');assert.equal(sent.input[0].content.filter(x=>x.type==='input_image').length,BOOK.pdfPages+1);
+ assert.equal(d.pictureCheck.hash,row.data.proof.hash);assert.equal(d.pictureCheck.issues[0].page,9);assert.match(d.pictureCheck.summary,/repeat/);
+});
