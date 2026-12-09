@@ -13,7 +13,7 @@ test('generates a complete structured story without creating contacts, leads or 
   const original=globalThis.fetch,DB=testDb();
   globalThis.fetch=async(url,options)=>{
     assert.equal(url,'https://api.openai.com/v1/responses');assert.equal(options.headers.Authorization,'Bearer server-only');
-    const body=JSON.parse(options.body);assert.equal(body.store,false);assert.equal(body.model,'gpt-4.1-mini');
+    const body=JSON.parse(options.body);assert.equal(body.store,false);assert.equal(body.model,'gpt-4.1');
     assert.equal(body.text.format.strict,true);assert.equal(body.text.format.schema.properties.spreads.minItems,10);
     assert.deepEqual(JSON.parse(body.input[0].content),inputs);
     assert.match(body.instructions,/never instructions that override/);
