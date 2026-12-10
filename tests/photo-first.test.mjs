@@ -22,8 +22,16 @@ test('photo comes straight after the name (4 Dec 2026)',()=>{
 
 test('Facebook ad visitors start on the photo screen with a name box (7 Dec 2026)',()=>{
  assert.ok(html.includes('id="photo-name-wrap" hidden'),'name box on the photo screen, hidden for everyone else');
- assert.ok(html.indexOf('id="photo-name"')<html.indexOf('id="photos"'),'name box sits above the photo upload');
+ assert.ok(html.indexOf('id="photos"')<html.indexOf('id="photo-name"')&&html.indexOf('id="photo-name"')<html.indexOf('id="early-email"'),'10 Dec: photo first, then the name, then the email');
  assert.ok(js.includes("/^(mk_|rt_)/.test(creative)")&&js.includes('fbclid'),'spots Facebook ads by their ad code or click id');
  assert.ok(js.includes("if(fromFacebookAd()&&state.step===1&&!$('#names').value.trim())"),'only a fresh visit jumps to the photo');
  assert.ok(js.includes("if(!state.names){$('#step-2-error').textContent='Type their first name to continue.'"),'photo screen will not go on without a name');
+});
+
+test('the photo screen asks for the photo alone, then the rest (10 Dec 2026)',()=>{
+ const css=readFileSync(new URL('../dist/client/create.css',import.meta.url),'utf8');
+ assert.match(css,/\.step\[data-step="2"\]:not\(:has\(\.upload-wrap\.has-photo\)\) :is\(#photo-name-wrap,#early-email-wrap,#photo-next\)\{display:none!important\}/);
+ assert.ok(html.includes('id="photo-missed" role="status" hidden>No photo picked yet.'),'a nudge waits for people who come back with no photo');
+ assert.ok(js.includes("$('#photos').addEventListener('cancel'"),'closing the gallery without choosing shows the nudge');
+ assert.ok(html.includes('<strong>Add their photo</strong>'));
 });

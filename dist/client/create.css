@@ -1039,9 +1039,19 @@ body.hold-on .app-header>.save-note{background:#2a2a2a;color:#fff}
 /* Delivery page in three screens (4 Dec 2026, Luke): who it goes to, then the address, then "Ready to order"
    with their own cover, the total, the price hold and Pay. Shoppers typed their address and left at the old
    combined screen, which never showed the book they were paying for. */
-.step[data-step="11"]:not([data-stage="where"]):not([data-stage="review"]) :is(.pay-where,#join-launch,#back-who,#back-where,#to-review),
-.step[data-step="11"][data-stage="where"] :is(.pay-who,#to-address,.back[data-back],#back-where,#join-launch,#review-book,.order-total,.hold-clock,.gift-optional,#offer-code-note,.offer-code-field,#launch-form),
-.step[data-step="11"][data-stage="review"] :is(.pay-who,#to-address,.back[data-back],#back-who,#to-review,#recipient-name-label,#recipient-name,.address-finder,.address-card,.address-manual,#address-mode){display:none!important}
+/* 10 Dec 2026 (Luke): one screen again, but short. Cover and total on top, postcode-first address, Pay in the bar. */
+.step[data-step="11"] :is(.pay-who>.intro,.send-to,#email-known,#to-address,#to-review,#back-who,#back-where,.rb-to){display:none!important}
+.step[data-step="11"] .pay-who .proof{margin:0 0 12px}
+.step[data-step="11"] .rb-cover{width:76px}.step[data-step="11"] .review-book{margin-bottom:12px}
+.post-to{font:500 1.25rem/1.2 Story,Georgia,serif;color:var(--ink);margin:20px 0 2px}
+.post-to-note{margin:0 0 2px;font-size:.88rem;color:var(--muted)}
+.step[data-step="11"] .address-pair{grid-template-columns:1fr 1.3fr}
+.step[data-step="11"] #step-11-error:not(:empty){margin:10px 0 0}
+/* 10 Dec 2026 (Luke): the photo screen asks for one thing. Name and email appear once a photo is in. */
+.step[data-step="2"]:not(:has(.upload-wrap.has-photo)) :is(#photo-name-wrap,#early-email-wrap,#photo-next){display:none!important}
+.step[data-step="2"] .upload-wrap:not(.has-photo) .upload{padding:22px 18px;border-style:solid!important;border-color:var(--ink)!important}
+.step[data-step="2"] .upload-wrap:not(.has-photo) .upload strong{font-size:1.15rem}
+.photo-missed{margin:10px 0 0;padding:10px 12px;border-radius:var(--r-s);background:#fbf1dc;color:#5a4310;font-size:.92rem;line-height:1.35}
 .step[data-step="11"] .review-book{display:flex;gap:16px;align-items:center;margin:2px 0 16px;padding:0}
 .rb-cover{flex:none;position:relative;width:104px;aspect-ratio:104/138;border-radius:3px 7px 7px 3px;overflow:hidden;background:#f3ead8;box-shadow:inset 7px 0 0 rgba(0,0,0,.14),0 12px 20px -12px rgba(20,30,25,.65)}
 .rb-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 18%}
@@ -1160,7 +1170,7 @@ body.hold-on .top-back{visibility:visible}
 .gift-optional summary span{color:var(--muted);font-weight:500;font-size:.85rem;margin-left:auto}
 .gift-optional-note{margin:0 0 8px;font-size:.85rem;color:var(--muted)}
 .gift-optional textarea{margin-bottom:14px}
-.step[data-step="11"]:not([data-stage="review"]) .gift-optional{display:none}
+
 .gift-optional label span{color:var(--muted);font-weight:500;font-size:.85rem;margin-left:4px}
 /* Pay button: padlock instead of the price; first-order 10% line (27 Nov) */
 #join-launch .cta-lock{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

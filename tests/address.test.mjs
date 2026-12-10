@@ -81,3 +81,18 @@ test('the finder only says it is available when the key can really be used, and 
  const ran={IDEAL_POSTCODES_API_KEY:'ak_ran_out_key',fetch:async url=>String(url).includes('/keys/')?Response.json({result:{available:true},code:2000,message:'Success'}):Response.json({code:4020,message:'Key balance depleted'},{status:402})};
  assert.deepEqual(await (await get(ran,'status')).json(),{available:true});assert.equal((await get(ran,'search?q=10%20Downing')).status,502);assert.deepEqual(await (await get(ran,'status')).json(),{available:false});
 });
+
+test('postcode fills the town from the free public list, and stays blank when unsure (10 Dec 2026)',async()=>{
+  const {addressApi,townFromPostcode}=await import('../dist/server/address.js');
+  assert.equal(townFromPostcode({region:'London',admin_district:'Camden'}),'London');
+  assert.equal(townFromPostcode({parish:'Leeds, unparished area',admin_district:'Leeds'}),'Leeds');
+  assert.equal(townFromPostcode({parish:'Hutton Cranswick',admin_district:'East Riding of Yorkshire'}),'Hutton Cranswick');
+  assert.equal(townFromPostcode({parish:null,admin_district:'City of Edinburgh'}),'Edinburgh');
+  assert.equal(townFromPostcode({parish:'Chester, unparished area',admin_district:'Cheshire West and Chester'}),'');
+  assert.equal(townFromPostcode({admin_district:'Kirklees'}),'');
+  let asked='';const env={fetch:async url=>{asked=String(url);return new Response(JSON.stringify({result:{admin_district:'Leeds',parish:'Leeds, unparished area'}}),{status:200});}};
+  const ok=await addressApi(new Request('https://cq.test/api/address/town?postcode=ls1%204ap'),env);
+  assert.deepEqual(await ok.json(),{town:'Leeds'});assert.equal(asked,'https://api.postcodes.io/postcodes/LS14AP');
+  const bad=await addressApi(new Request('https://cq.test/api/address/town?postcode=hello'),env);assert.deepEqual(await bad.json(),{town:''});
+  const down=await addressApi(new Request('https://cq.test/api/address/town?postcode=LS1%204AP'),{fetch:async()=>{throw new Error('down');}});assert.deepEqual(await down.json(),{town:''});
+});

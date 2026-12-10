@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
   <link rel="preload" href="assets/story-serif.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="create.css?v=flow10-1">
+  <link rel="stylesheet" href="create.css?v=flow11-1">
 </head>
 <body>
   <a class="skip" href="#maker">Skip to story maker</a>
@@ -80,14 +80,15 @@
             <input id="second-name" name="second-name" maxlength="40" autocomplete="off" placeholder="Their first name, for example Maya">
           </div>
 
-          <div class="photo-name" id="photo-name-wrap" hidden><label class="field-label" for="photo-name">Their first name</label><input id="photo-name" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Type it here"></div>
-
           <div class="upload-wrap">
-            <label class="upload" for="photos"><span class="upload-icon">+</span><strong>Add a clear photo</strong><small>Choose one from your phone, or take one now.</small></label>
+            <label class="upload" for="photos"><span class="upload-icon">+</span><strong>Add their photo</strong><small>Choose one from your phone, or take one now.</small></label>
             <input id="photos" name="photos" type="file" accept="image/*,.heic,.heif,.avif" required aria-label="Add a clear photo">
           </div>
           <div class="photo-list" id="photo-list" data-clarity-mask="true"></div>
           <div class="photo-check" id="photo-check" hidden aria-live="polite" data-clarity-mask="true"></div>
+          <p class="photo-missed" id="photo-missed" role="status" hidden>No photo picked yet. Tap the button to try again, or take one now.</p>
+
+          <div class="photo-name" id="photo-name-wrap" hidden><label class="field-label" for="photo-name">Their first name</label><input id="photo-name" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Type it here"></div>
 
           <div class="early-email" id="early-email-wrap">
             <label class="field-label" for="early-email" id="early-email-label">Where shall we send their character?</label>
@@ -253,7 +254,7 @@
           <p class="intro">It goes on the first page, the moment they open the cover.</p>
           <div class="gift-book" id="gift-book" aria-hidden="true"></div>
           <div class="step-actions"><button class="back" type="button" data-back="5">Back</button><button class="next" type="button" data-next="11">Continue <span>→</span></button></div></section>
-<section class="step" data-step="11" data-clarity-mask="true" aria-labelledby="step-11-title" hidden><h1 id="step-11-title">Where should it go?</h1>
+<section class="step" data-step="11" data-clarity-mask="true" aria-labelledby="step-11-title" hidden><h1 id="step-11-title">Ready to order</h1>
           <div class="pay-who">
           <p class="intro">You see the whole book first. Once you approve it, we print and post it, usually within 7–12 working days. UK postage is £3.99.</p><p class="proof"><span class="proof-stars" aria-hidden="true"></span><b>4.9</b><span class="visually-hidden">out of 5 rating,</span><span class="proof-rule" aria-hidden="true"></span><span>3,000+ of our books sold</span></p>
           <div id="preview-email-wrap" class="pay-email">
@@ -269,7 +270,11 @@
           </fieldset>
           </div>
           <div class="pay-where">
-          <label for="recipient-name" id="recipient-name-label">Your name on the parcel</label><input id="recipient-name" maxlength="100" autocomplete="shipping name" required>
+           <div class="review-book" id="review-book"><span class="rb-cover"><img id="rb-art" alt="" width="104" height="138" decoding="async" hidden><b id="rb-cover-title"></b></span><span class="rb-text"><span class="rb-title" id="rb-title">Their book</span><span class="rb-size" id="rb-size">A4 hardback</span><span class="rb-to">Posting to <span id="rb-to"></span> <button type="button" class="rb-change" id="rb-change">Change</button></span></span></div>
+           <p class="hold-clock" data-hold-clock role="timer" hidden></p> <section class="order-total" aria-label="Your order"><div class="order-book order-line" id="order-book"><img id="order-art" alt="" width="44" height="44" hidden><span class="order-book-name"><b id="order-for">Their book</b><small id="order-label">A4 hardback</small></span><span><del id="order-was" hidden></del> <span id="order-book-price">£29.99</span></span></div><div class="order-lines"><span class="order-line order-discount" id="order-discount-line" hidden><span>First order 10% off</span><span id="order-discount">−£3.00</span></span><span class="order-line order-postage"><span>UK postage</span><span id="order-postage">£3.99</span></span></div><div class="order-sum"><span>Total</span><strong id="order-price">£33.98</strong></div><p class="order-offer" id="order-offer" hidden><span id="order-offer-what">£10 off</span> held for <b id="order-offer-time">60:00</b></p></section>
+          <h2 class="post-to" id="post-to-title">Where shall we post it?</h2>
+          <p class="post-to-note">Sending it straight to them? Put their name and address.</p>
+
             <div class="address-finder" id="address-finder" hidden>
               <label for="address-search">Address</label>
               <div class="address-search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="address-search" type="text" inputmode="search" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="80" placeholder="Start typing the address or postcode" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="address-results" aria-describedby="address-search-note"><span class="address-spinner" id="address-spinner" hidden></span></div>
@@ -278,17 +283,16 @@
             </div>
             <div class="address-card" id="address-card" hidden><div><span class="address-card-label">Sending to</span><p id="address-card-text"></p></div><button type="button" id="address-change">Change</button></div>
             <div class="address-manual" id="address-manual">
-              <label for="address-line1">Address</label><div class="address-line-box"><input id="address-line1" maxlength="200" autocomplete="shipping address-line1" placeholder="Start typing, or your postcode" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="address-results" required><ul class="address-results" id="address-results" role="listbox" aria-label="Matching addresses" hidden></ul></div>
+              <div class="address-pair"><div><label for="postcode">Postcode</label><input id="postcode" maxlength="9" autocomplete="shipping postal-code" autocapitalize="characters" spellcheck="false" enterkeyhint="next" required></div><div><label for="town">Town or city</label><input id="town" maxlength="100" autocomplete="shipping address-level2" required></div></div>
+              <label for="address-line1">House number and street</label><div class="address-line-box"><input id="address-line1" maxlength="200" autocomplete="shipping address-line1" placeholder="12 Oak Road" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="address-results" required><ul class="address-results" id="address-results" role="listbox" aria-label="Matching addresses" hidden></ul></div>
               <button type="button" class="address-add-line" id="address-add-line">+ Add flat, building or company</button>
               <div id="address-line2-wrap" hidden><label for="address-line2">Flat, building or company <span>Optional</span></label><input id="address-line2" maxlength="200" autocomplete="shipping address-line2"></div>
-              <div class="address-pair"><div><label for="town">Town or city</label><input id="town" maxlength="100" autocomplete="shipping address-level2" required></div><div><label for="postcode">Postcode</label><input id="postcode" maxlength="9" autocomplete="shipping postal-code" autocapitalize="characters" spellcheck="false" required></div></div>
             </div>
             <button type="button" class="address-mode" id="address-mode" hidden>Enter the address myself</button>
+            <label for="recipient-name" id="recipient-name-label">Name on the parcel</label><input id="recipient-name" maxlength="100" autocomplete="shipping name" required>
 
 
 <div class="error" id="step-11-error" role="alert"></div>
-           <div class="review-book" id="review-book"><span class="rb-cover"><img id="rb-art" alt="" width="104" height="138" decoding="async" hidden><b id="rb-cover-title"></b></span><span class="rb-text"><span class="rb-title" id="rb-title">Their book</span><span class="rb-size" id="rb-size">A4 hardback</span><span class="rb-to">Posting to <span id="rb-to"></span> <button type="button" class="rb-change" id="rb-change">Change</button></span></span></div>
-           <p class="hold-clock" data-hold-clock role="timer" hidden></p> <section class="order-total" aria-label="Your order"><div class="order-book order-line" id="order-book"><img id="order-art" alt="" width="44" height="44" hidden><span class="order-book-name"><b id="order-for">Their book</b><small id="order-label">A4 hardback</small></span><span><del id="order-was" hidden></del> <span id="order-book-price">£29.99</span></span></div><div class="order-lines"><span class="order-line order-discount" id="order-discount-line" hidden><span>First order 10% off</span><span id="order-discount">−£3.00</span></span><span class="order-line order-postage"><span>UK postage</span><span id="order-postage">£3.99</span></span></div><div class="order-sum"><span>Total</span><strong id="order-price">£33.98</strong></div><p class="order-offer" id="order-offer" hidden><span id="order-offer-what">£10 off</span> held for <b id="order-offer-time">60:00</b></p></section>
           <details class="gift-optional" id="gift-optional" hidden><summary>Add a message inside <span>Optional</span></summary><p class="gift-optional-note">Printed on the first page, the moment they open the cover.</p><label for="sender-name">Who is it from? <span>Optional</span></label><input id="sender-name" name="sender-name" maxlength="80" autocomplete="off" placeholder="For example, Mum and Dad"><label for="dedication">Your message <span>Optional</span></label><textarea id="dedication" maxlength="300" rows="3" placeholder="For all the adventures still to come."></textarea></details>
           <p id="offer-code-note" class="privacy-line" hidden></p>
           <div class="offer-code-field" id="offer-code-field" hidden><label for="offer-code">Discount code</label><input id="offer-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="CQ… or FIRST10"></div>
@@ -331,6 +335,6 @@
   <script src="preview-progress.js?v=magic-2" defer></script>
   <script src="keyboard-layout.js?v=54" defer></script>
   <dialog id="choose-saved-book" aria-labelledby="saved-book-heading"><h2 id="saved-book-heading">You have a saved book</h2><p>Continue your saved book, or replace this device’s draft with the new story idea.</p><form method="dialog"><button value="saved" autofocus>Continue saved book</button> <button value="new">Start the new idea</button></form></dialog>
-  <script src="story-starts.js?v=1" defer></script><script src="create.js?v=flow10-2" defer></script><script src="draft-save.js?v=save-preview-2" defer></script>
+  <script src="story-starts.js?v=1" defer></script><script src="create.js?v=flow11-1" defer></script><script src="draft-save.js?v=save-preview-2" defer></script>
 </body>
 </html>

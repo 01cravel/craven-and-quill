@@ -122,7 +122,7 @@ function showStep(number){
   document.documentElement.style.setProperty('--step-direction',order.indexOf(number)<order.indexOf(previous)?'-1':'1');
   state.step=number;keepStepFields();
   if(number===2){updatePhotoGate();renderPhotoThumbnails(state.photos);}
-  if(number===11){updateProduct();defaultSendTo();updateSendTo(true);showKnownEmail();if(previous!==11){payStage('who');followupStage('size');}}
+  if(number===11){updateProduct();defaultSendTo();updateSendTo(true);showKnownEmail();if(previous!==11){followupStage('size');delete $('.step[data-step="11"]').dataset.stage;payStage();}}
   if(number===9)configureBrief();
   $$('.step').forEach(step=>{const active=Number(step.dataset.step)===number;step.hidden=!active;step.classList.toggle('active',active);});
   $$('.journey-step').forEach(item=>{const n=Number(item.dataset.progress);const at=order.indexOf(number===4?5:number);item.classList.toggle('active',order.indexOf(n)===at);item.classList.toggle('done',order.indexOf(n)<at);});
@@ -274,7 +274,7 @@ function quillDesk(){
 // Delivery: send straight to the child or to the buyer first. Prefills the child's name when sending to them.
 function updateSendTo(entering){const to=$('input[name="send-to"]:checked')?.value||'them',field=$('#recipient-name'),child=fullNames();
   document.querySelectorAll('[data-send-name]').forEach(el=>el.textContent=child||'them');
-  $('#recipient-name-label').textContent=to==='me'?'Your name on the parcel':'Their name on the parcel';
+  $('#recipient-name-label').textContent='Name on the parcel';
   const set=v=>{field.value=v;field.dispatchEvent(new Event('input',{bubbles:true}));};
   if(to==='them'&&child&&(!field.value.trim()||!entering&&field.dataset.autofill==='me')){set(child);field.dataset.autofill='them';}
   else if(to==='me'&&!entering&&field.dataset.autofill==='them'){set('');field.dataset.autofill='me';field.focus();}
@@ -282,13 +282,16 @@ function updateSendTo(entering){const to=$('input[name="send-to"]:checked')?.val
 // The delivery page is two short screens: first who it goes to, then the address and payment.
 // 28 Nov 2026: tell the server they reached the size or pay page (stalled-checkout email, Luke's whole-book list).
 function followupStage(stage){const email=$('#email').value.trim().toLowerCase();if(!state.previewId||!validPreviewEmail())return;fetch('/api/orders/followup-stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,previewId:state.previewId,stage}),keepalive:true}).catch(()=>{});}
-function payStage(stage){
- if(stage==='where')followupStage('pay');
- const page=$('.step[data-step="11"]');if(page.dataset.stage===stage)return;page.dataset.stage=stage;
- const to=$('input[name="send-to"]:checked')?.value;
- $('#step-11-title').textContent=stage==='review'?'Ready to order':stage==='where'?(to==='them'?'Their address':'Your address'):'Where should it go?';
- if(stage==='review')fillReadyToOrder();
- if(state.step===11){scrollToStepTop(11);if(stage==='where')track('story_step_view',{step:7});if(stage==='review')track('story_step_view',{step:12});}
+// 10 Dec 2026 (Luke): recordings showed everyone who reached the three delivery screens typing an address and leaving.
+// It is now one screen: their cover and total, a short address (postcode first, the town fills itself in) and Pay.
+// The funnel keeps its two counts: step 7 when they reach the screen, step 12 once the address is complete.
+let addressDoneTracked=false;
+function addressComplete(){return ['recipient-name','address-line1','town','postcode'].every(id=>$('#'+id).value.trim())&&validUkPostcode($('#postcode').value);}
+function noteAddressDone(){if(addressDoneTracked||state.step!==11||!addressComplete())return;addressDoneTracked=true;track('story_step_view',{step:12});}
+function payStage(){
+ const page=$('.step[data-step="11"]'),fresh=page.dataset.stage!=='review';page.dataset.stage='review';
+ $('#step-11-title').textContent='Ready to order';fillReadyToOrder();
+ if(fresh&&state.step===11){followupStage('pay');scrollToStepTop(11);track('story_step_view',{step:7});noteAddressDone();}
 }
 // 4 Dec 2026 (Luke): the address is its own screen; "Ready to order" then shows their own cover, title and where it goes.
 function fillReadyToOrder(){
@@ -461,7 +464,7 @@ $('#email').addEventListener('change',updatePhotoGate);
 function renderPhotoThumbnails(files){
   photoUrls.forEach(URL.revokeObjectURL);photoUrls=[];$('#photo-list').replaceChildren();
   files.forEach((file,index)=>{const url=URL.createObjectURL(file);photoUrls.push(url);const thumb=document.createElement('img');thumb.src=url;thumb.alt=`Selected photo ${index+1}`;thumb.title='Tap to change this photo';thumb.style.cursor='pointer';thumb.addEventListener('click',()=>$('#photos').click());/* 26 Nov: Clarity showed people tapping their photo expecting to change it */const item=document.createElement('div');item.className='photo-reference';const remove=document.createElement('button');remove.type='button';remove.textContent='Remove';remove.setAttribute('aria-label',`Remove photo ${index+1}`);remove.addEventListener('click',()=>void selectPhotos(state.photos.filter((_,i)=>i!==index)));item.append(thumb,remove);$('#photo-list').append(item);});
-  $('.upload-wrap').classList.toggle('has-photo',files.length>0);$('.upload strong').textContent=files.length?(files.length>1?'Photos added':'Photo added'):'Add a clear photo';$('.upload small').textContent=files.length?'Tap to change':'Choose one from your phone, or take one now.';$('.upload-icon').style.backgroundImage=files.length?`url(${photoUrls[0]})`:'';
+  $('.upload-wrap').classList.toggle('has-photo',files.length>0);$('.upload strong').textContent=files.length?(files.length>1?'Photos added':'Photo added'):'Add their photo';$('.upload small').textContent=files.length?'Tap to change':'Choose one from your phone, or take one now.';$('.upload-icon').style.backgroundImage=files.length?`url(${photoUrls[0]})`:'';
 }
 let photoSelection=0;
 async function selectPhotos(files){
@@ -488,8 +491,13 @@ async function selectPhotos(files){
   updatePhotoGate();
   track('photos_checked',{count:files.length,passed:!failed&&!countProblem});window.dispatchEvent(new Event('cq-draft-change'));
 }
-$('#photos').addEventListener('click',()=>track('photo_open'));
-$('#photos').addEventListener('change',event=>{if(event.target.files.length)track('photo_picked');void selectPhotos([...event.target.files]);});
+// 10 Dec 2026: recordings showed people opening their gallery, coming back with no photo and meeting the same silent screen.
+let photoPickerOpen=false;
+const photoMissed=show=>{$('#photo-missed').hidden=!show;};
+$('#photos').addEventListener('click',()=>{track('photo_open');photoPickerOpen=true;photoMissed(false);});
+$('#photos').addEventListener('cancel',()=>{photoPickerOpen=false;if(!state.photos.length)photoMissed(true);});
+window.addEventListener('focus',()=>{if(!photoPickerOpen)return;setTimeout(()=>{if(!photoPickerOpen)return;photoPickerOpen=false;if(!state.photos.length&&state.step===2)photoMissed(true);},1200);});
+$('#photos').addEventListener('change',event=>{photoPickerOpen=false;photoMissed(false);if(event.target.files.length)track('photo_picked');void selectPhotos([...event.target.files]);});
 $('#extra-photos').addEventListener('change',event=>{const added=[...event.target.files];event.target.value='';if(state.photos.length+added.length>3){$('#step-2-error').textContent='Choose up to three photos in total.';return;}void selectPhotos([...state.photos,...added]);});
 
 function selectedStory(){
@@ -795,8 +803,9 @@ $('#join-launch').addEventListener('click',async()=>{
  if(!validPreviewEmail()){$('#step-10-error').textContent='Enter your email so we can send your receipt and proof.';$('#email').focus();$('#email').scrollIntoView({block:'center'});return;}
  if(!await saveEmailOnce())return;
  if(!$('#purchase-intent').checked||!$('#photo-permission').checked){showStep(2);$('#step-2-error').textContent='Tick to confirm you have permission to use the photo.';return;}
- const fields=['recipient-name','address-line1','town','postcode'];const invalid=fields.find(id=>!$('#'+id).value.trim());if(invalid){showStep(11);payStage('where');$('#step-11-error').textContent='Complete the UK delivery address.';$('#'+invalid).focus();return;}
- if(!validUkPostcode($('#postcode').value)){$('#step-11-error').textContent='Check the postcode. It should look like YO1 7AA.';if(addressFinder.mode!=='manual')setAddressMode('manual');$('#postcode').focus();return;}
+ const fields=['postcode','address-line1','town','recipient-name'];const invalid=fields.find(id=>!$('#'+id).value.trim());if(invalid){showStep(11);payStage();if(addressFinder.mode!=='manual')setAddressMode('manual');const what={'recipient-name':'the name for the parcel','address-line1':'the house number and street',town:'the town',postcode:'the postcode'}[invalid];$('#step-11-error').textContent=`Add ${what} so we know where to post it.`;payBarNote(`Add ${what} to pay.`);$('#'+invalid).focus();$('#'+invalid).scrollIntoView({block:'center'});return;}
+ if(!validUkPostcode($('#postcode').value)){$('#step-11-error').textContent='Check the postcode. It should look like YO1 7AA.';payBarNote('Check the postcode to pay.');if(addressFinder.mode!=='manual')setAddressMode('manual');$('#postcode').focus();$('#postcode').scrollIntoView({block:'center'});return;}
+ $('#postcode').value=tidyPostcode($('#postcode').value);$('#step-11-error').textContent='';
  if(!draftValid(state.storyDraft)||!state.characterImages.length){error.textContent='Finish the story and character preview first.';return;}
  updateProduct();button.disabled=true;button.textContent='Saving your book…';error.textContent='';
  orderRequest=orderRequest||{id:crypto.randomUUID(),key:crypto.randomUUID()+crypto.randomUUID()};
@@ -1260,6 +1269,21 @@ $('#address-change').addEventListener('click',()=>{setAddressMode('manual');addr
 $('#address-mode').addEventListener('click',()=>{if(addressFinder.mode==='manual'){setAddressMode(addressFilled()?'card':'search');if(addressFinder.mode==='search')addrBox.focus();}else useManualAddress();});
 $('#address-add-line').addEventListener('click',()=>{$('#address-line2-wrap').hidden=false;$('#address-add-line').hidden=true;$('#address-line2').focus();});
 $('#postcode').addEventListener('blur',()=>{const v=$('#postcode').value;if(v.trim())$('#postcode').value=tidyPostcode(v);});
+// 10 Dec 2026: a free public postcode list fills the town, so shoppers type less. It never overwrites a town they typed.
+let townLookup=0,townFor='';
+async function fillTownFromPostcode(){
+ const code=tidyPostcode($('#postcode').value),town=$('#town');
+ if(!validUkPostcode(code)||code===townFor)return;
+ if(town.value.trim()&&!town.dataset.autofill)return;
+ townFor=code;const mine=++townLookup;
+ try{const r=await fetch('/api/address/town?postcode='+encodeURIComponent(code),{signal:AbortSignal.timeout(5000)});const d=r.ok?await r.json():{};
+  if(mine!==townLookup||!d.town||(town.value.trim()&&!town.dataset.autofill))return;
+  town.value=d.town;town.dataset.autofill='1';town.dispatchEvent(new Event('input',{bubbles:true}));window.dispatchEvent(new Event('cq-draft-change'));
+ }catch{townFor='';}
+}
+$('#postcode').addEventListener('input',()=>{clearTimeout(fillTownFromPostcode.t);fillTownFromPostcode.t=setTimeout(()=>void fillTownFromPostcode(),250);});
+$('#town').addEventListener('input',event=>{if(event.isTrusted)delete $('#town').dataset.autofill;});
+['recipient-name','address-line1','town','postcode'].forEach(id=>$('#'+id).addEventListener('input',()=>{if($('#pay-bar-note')&&!$('#pay-bar-note').hidden)payBarNote('');$('#step-11-error').textContent='';noteAddressDone();fillReadyToOrder();}));
 
 // Free preview pages: pages 1 to 3 drawn for real while they read, so they see the actual book before paying.
 // When a page finishes painting while they are looking, the book turns to it and the picture develops in.

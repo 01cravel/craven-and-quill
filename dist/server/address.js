@@ -53,6 +53,18 @@ async function usable(env,site){
   keyChecks.set(key,{at:Date.now(),ok});return ok;
 }
 
+// The public list has no "post town". A parish is a real place name where there is one; otherwise the council area,
+// but only when that is itself a town or city. Anything doubtful returns nothing and the shopper types it.
+const NOT_TOWNS=/^(kirklees|calderdale|sandwell|tameside|trafford|knowsley|sefton|medway|thurrock|torbay|halton|highland|fife|moray|angus|powys|gwynedd|ceredigion|cornwall|dorset|somerset|cumberland|northumberland|rutland|wiltshire|shropshire|buckinghamshire|county durham|na h-eileanan siar)$/i;
+const plain=name=>{const n=text(name,60).replace(/,? ?unparished area$/i,'').replace(/^(city|county|borough) of /i,'').replace(/, (city|county) of$/i,'').replace(/ city$/i,'').trim();
+  return !n||n.length>24||/\b(and|of|with|upon|cum)\b|,|\//i.test(n)||/^(north|south|east|west|mid|central|upper|lower|greater) /i.test(n)||/shire$/i.test(n)||NOT_TOWNS.test(n)?'':n;};
+export function townFromPostcode(d){
+  if(!d)return '';
+  if(d.region==='London')return 'London';
+  const parish=/unparished/i.test(d.parish||'')?'':plain(d.parish);
+  return parish||plain(d.admin_district);
+}
+
 export function addressFromSupplier(a){
   const postcode=text(a?.postcode,12).toUpperCase();
   return {line1:text(a?.line_1,200),line2:text([a?.line_2,a?.line_3].filter(Boolean).join(', '),200),townOrCity:text(a?.post_town,100),county:text(a?.county,100),postcode};
@@ -66,6 +78,19 @@ export async function addressApi(request,env){
   if(origin&&origin!==url.origin)return reply({error:'Please reload the page and try again.'},403);
   const available=!!env.IDEAL_POSTCODES_API_KEY;
   const action=url.pathname.slice('/api/address/'.length);
+  // 10 Dec 2026: postcode to town from the free public list (postcodes.io), so shoppers type less. Needs no key.
+  // Council-style names that are not a town ("East Riding of Yorkshire") are left out; the shopper types the town.
+  if(action==='town'){
+    const code=text(url.searchParams.get('postcode'),12).toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code))return reply({town:''});
+    if(limited('search',request))return reply({town:''});
+    try{
+      const r=await (env.fetch||fetch)('https://api.postcodes.io/postcodes/'+code,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(4000)});
+      const d=r.ok?(await r.json().catch(()=>null))?.result:null;
+      const town=townFromPostcode(d);
+      return reply({town});
+    }catch{return reply({town:''});}
+  }
   if(action==='status')return reply({available:available&&await usable(env,url.origin)});
   // Owner only: what the address service really answers right now, and whether the key is usable.
   if(action==='check'){
