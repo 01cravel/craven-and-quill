@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
   <link rel="preload" href="assets/story-serif.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="create.css?v=flow11-1">
+  <link rel="stylesheet" href="create.css?v=flow11-2">
 </head>
 <body>
   <a class="skip" href="#maker">Skip to story maker</a>
@@ -271,6 +271,7 @@
           </div>
           <div class="pay-where">
            <div class="review-book" id="review-book"><span class="rb-cover"><img id="rb-art" alt="" width="104" height="138" decoding="async" hidden><b id="rb-cover-title"></b></span><span class="rb-text"><span class="rb-title" id="rb-title">Their book</span><span class="rb-size" id="rb-size">A4 hardback</span><span class="rb-to">Posting to <span id="rb-to"></span> <button type="button" class="rb-change" id="rb-change">Change</button></span></span></div>
+           <button type="button" class="peek-book" id="peek-book" data-clarity-unmask="true" aria-haspopup="dialog"><span class="peek-thumbs" aria-hidden="true"><img src="assets/peek/amara-01.webp" width="132" height="165" alt="" loading="lazy" decoding="async"><img src="assets/peek/amara-03.webp" width="132" height="165" alt="" loading="lazy" decoding="async"><img src="assets/peek/amara-05.webp" width="132" height="165" alt="" loading="lazy" decoding="async"></span><span class="peek-text"><b>See a finished book</b><small>Every page of one we made</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
            <p class="hold-clock" data-hold-clock role="timer" hidden></p> <section class="order-total" aria-label="Your order"><div class="order-book order-line" id="order-book"><img id="order-art" alt="" width="44" height="44" hidden><span class="order-book-name"><b id="order-for">Their book</b><small id="order-label">A4 hardback</small></span><span><del id="order-was" hidden></del> <span id="order-book-price">£29.99</span></span></div><div class="order-lines"><span class="order-line order-discount" id="order-discount-line" hidden><span>First order 10% off</span><span id="order-discount">−£3.00</span></span><span class="order-line order-postage"><span>UK postage</span><span id="order-postage">£3.99</span></span></div><div class="order-sum"><span>Total</span><strong id="order-price">£33.98</strong></div><p class="order-offer" id="order-offer" hidden><span id="order-offer-what">£10 off</span> held for <b id="order-offer-time">60:00</b></p></section>
           <h2 class="post-to" id="post-to-title">Where shall we post it?</h2>
           <p class="post-to-note">Sending it straight to them? Put their name and address.</p>
@@ -335,6 +336,6 @@
   <script src="preview-progress.js?v=magic-2" defer></script>
   <script src="keyboard-layout.js?v=54" defer></script>
   <dialog id="choose-saved-book" aria-labelledby="saved-book-heading"><h2 id="saved-book-heading">You have a saved book</h2><p>Continue your saved book, or replace this device’s draft with the new story idea.</p><form method="dialog"><button value="saved" autofocus>Continue saved book</button> <button value="new">Start the new idea</button></form></dialog>
-  <script src="story-starts.js?v=1" defer></script><script src="create.js?v=flow11-1" defer></script><script src="draft-save.js?v=save-preview-2" defer></script>
+  <script src="story-starts.js?v=1" defer></script><script src="create.js?v=flow11-2" defer></script><script src="draft-save.js?v=save-preview-2" defer></script>
 </body>
 </html>

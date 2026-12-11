@@ -16,3 +16,12 @@ test('the last screen is one screen: cover, total, short address and Pay',()=>{
   assert.match(js,/\/api\/address\/town\?postcode=/);
   assert.match(html,/id="order-offer"[^>]*>[\s\S]*held for/);
 });
+
+// 11 Dec 2026 (Luke): recordings showed shoppers leaving the pay screen to look at example books.
+test('the pay screen can show a finished example book without leaving the page',()=>{
+  const step=html.match(/<section class="step" data-step="11"[\s\S]*?<\/section>\s*<dialog/)[0];
+  assert.match(step,/<button type="button" class="peek-book" id="peek-book"[^>]*>[\s\S]*See a finished book/);
+  assert.ok(step.indexOf('id="peek-book"')<step.indexOf('id="postcode"'),'the peek sits above the address');
+  assert.match(js,/\$\('#peek-book'\)\?\.addEventListener\('click',\(\)=>\{[^}]*openExamples\(false\)/);
+  assert.match(js,/Back to my order/);
+});

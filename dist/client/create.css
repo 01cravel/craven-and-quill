@@ -1653,3 +1653,14 @@ body.words-editing #xmas-strip,body.words-editing #email-book{display:none!impor
 .photo-name{margin:12px 0 4px}
 .photo-name .field-label{display:block;font-size:.95rem;font-weight:700;color:var(--ink);margin:0 0 8px}
 .photo-name input{margin:0}
+
+/* 11 Dec 2026: a peek at a finished example book from the pay screen, opened in place */
+.peek-book{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;margin:0 0 14px;padding:8px 12px 8px 8px;border:1px solid var(--line);border-radius:14px;background:var(--white);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.peek-book:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.peek-thumbs{flex:none;display:flex}
+.peek-thumbs img{width:34px;height:42px;object-fit:cover;border-radius:2px 4px 4px 2px;box-shadow:0 0 0 2px var(--white),0 4px 8px -4px rgba(20,30,25,.6)}
+.peek-thumbs img+img{margin-left:-12px}
+.peek-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.peek-text b{font-size:1rem}
+.peek-text small{color:var(--muted);font-size:.84rem}
+.peek-book svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

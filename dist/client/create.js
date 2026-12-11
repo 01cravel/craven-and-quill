@@ -900,7 +900,9 @@ $('#review-next').addEventListener('click',()=>{reviewPage++;renderReviewPage();
 {let x0=null;const spread=$('#review-spread');spread.addEventListener('pointerdown',e=>{x0=e.clientX;});spread.addEventListener('pointerup',e=>{if(x0===null)return;const dx=e.clientX-x0;x0=null;if(Math.abs(dx)>40){reviewPage+=dx<0?1:-1;renderReviewPage();}});}
 const examplesDialog=$('#examples-dialog');
 function openExamples(fromStart){const frame=$('#examples-frame');if(frame.src==='about:blank'||!frame.src.includes('test-book'))frame.src='test-book.html?book=amara&sample=1&embed=1';$('#examples-cta').hidden=!fromStart;if(fromStart){const a5=$('input[name="product"][value="a5"]'),was=a5?.closest('label')?.querySelector('del')?.textContent;const onOffer=was&&document.querySelector('[data-offer]:not([hidden])');if(a5?.dataset.price)$('#examples-price').textContent=`Hardbacks from £${a5.dataset.price}`;const en=$('#examples-note');en.textContent='';if(onOffer){const d=document.createElement('del');d.textContent=was;en.append(d,' £10 off until 1 Dec. Preview free.');}else en.textContent='The preview is free.';window.cqMeasurement?.record('example_opened');}examplesDialog.showModal();track('examples_opened');}
-$('#open-examples').addEventListener('click',()=>openExamples(false));
+$('#open-examples').addEventListener('click',()=>{$('#close-examples').textContent='Close';openExamples(false);});
+// 11 Dec 2026 (Luke): shoppers left the pay screen to go and look at example books. Show one here, without leaving.
+$('#peek-book')?.addEventListener('click',()=>{$('#close-examples').textContent='Back to my order';openExamples(false);track('pay_example_opened');});
 $('#see-example')?.addEventListener('click',()=>openExamples(true));
 $('#examples-make').addEventListener('click',()=>{examplesDialog.close();});
 $('#close-examples').addEventListener('click',()=>examplesDialog.close());
